@@ -1,9 +1,14 @@
-import Mathlib.CategoryTheory.Limits.Shapes.StrictInitial
-import HoTTLean.ForMathlib
-import HoTTLean.ForPoly
-import HoTTLean.Model.Natural.NaturalModel
+module
+
+public import Mathlib.CategoryTheory.Limits.Shapes.StrictInitial
+public import HoTTLean.ForMathlib
+public import HoTTLean.ForPoly
+public import HoTTLean.Model.Natural.NaturalModel
 
 /-! Morphisms of natural models, and Russell-universe embeddings. -/
+
+
+@[expose] public section
 
 universe v u
 
@@ -511,9 +516,9 @@ def unLam {Γ : Ctx} (A : y(Γ) ⟶ s[i].Ty) (B : y(s[i].ext A) ⟶ s[j].Ty)
   refine PtpEquiv.snd s[i] total _ ?_
   have eq : total ≫ s[i].Ptp.map s[j].tp = PtpEquiv.mk s[i] A B :=
     (s.Pi_pb ilen jlen).lift_snd ..
-  apply_fun PtpEquiv.fst s[i] at eq
-  rw [PtpEquiv.fst_comp_right] at eq
-  simpa using eq
+  have eq' := congrArg (PtpEquiv.fst s[i]) eq
+  rw [PtpEquiv.fst_comp_right, PtpEquiv.fst_mk] at eq'
+  exact eq'
 
 @[simp]
 theorem unLam_tp {Γ : Ctx} (A : y(Γ) ⟶ s[i].Ty) (B : y(s[i].ext A) ⟶ s[j].Ty)

@@ -1,13 +1,18 @@
-import Mathlib.CategoryTheory.Limits.Shapes.KernelPair
-import Poly.ForMathlib.CategoryTheory.LocallyCartesianClosed.Presheaf
-import Poly.UvPoly.UPFan
+module
 
-import HoTTLean.ForPoly
-import HoTTLean.ForMathlib.Tactic.CategoryTheory.FunctorMap
-import HoTTLean.ForMathlib.CategoryTheory.Yoneda
-import HoTTLean.ForMathlib.CategoryTheory.RepPullbackCone
-import HoTTLean.ForMathlib.CategoryTheory.WeakPullback
-import Mathlib.Tactic.DepRewrite
+public import Mathlib.CategoryTheory.Limits.Shapes.KernelPair
+public import Poly.ForMathlib.CategoryTheory.LocallyCartesianClosed.Presheaf
+public import Poly.UvPoly.UPFan
+
+public import HoTTLean.ForPoly
+public import HoTTLean.ForMathlib.Tactic.CategoryTheory.FunctorMap
+public import HoTTLean.ForMathlib.CategoryTheory.Yoneda
+public import HoTTLean.ForMathlib.CategoryTheory.RepPullbackCone
+public import HoTTLean.ForMathlib.CategoryTheory.WeakPullback
+public import Mathlib.Tactic.DepRewrite
+
+
+@[expose] public section
 
 universe v u
 
@@ -246,7 +251,8 @@ thought of as a dependent pair `A : Type` and `B : A ⟶ Type`
 `PtpEquiv.snd` is the `B` in this pair.
 -/
 def snd (AB : y(Γ) ⟶ M.Ptp.obj X) (A := fst M AB) (eq : fst M AB = A := by rfl) : y(M.ext A) ⟶ X :=
-  UvPoly.Equiv.snd' M.uvPolyTp X AB (by rw [← fst, eq]; exact (M.disp_pullback _).flip)
+  UvPoly.Equiv.snd' M.uvPolyTp X AB (f := ym(M.disp A)) (g := M.var A)
+    (by rw [← fst, eq]; exact (M.disp_pullback _).flip)
 
 /--
 A map `(AB : y(Γ) ⟶ M.Ptp.obj X)` is equivalent to a pair of maps
@@ -686,7 +692,7 @@ namespace Id'
 variable {M} {N : Universe Ctx} {ii : M.IdIntro} (i : M.Id' ii N) {Γ : Ctx} (a : y(Γ) ⟶ M.Tm)
   (C : y(ii.motiveCtx a) ⟶ N.Ty) (r : y(Γ) ⟶ N.Tm)
   (r_tp : r ≫ N.tp = ym(ii.reflSubst a) ≫ C) (b : y(Γ) ⟶ M.Tm) (b_tp : b ≫ M.tp = a ≫ M.tp)
-  (h : y(Γ) ⟶ M.Tm) (h_tp : h ≫ M.tp = ii.isKernelPair.lift b a (by aesop) ≫ ii.Id)
+  (h : y(Γ) ⟶ M.Tm) (h_tp : h ≫ M.tp = ii.isKernelPair.lift b a b_tp ≫ ii.Id)
 
 def endPtSubst : Γ ⟶ ii.motiveCtx a :=
   M.substCons (M.substCons (𝟙 _) _ b (by aesop)) _ h (by
@@ -1226,7 +1232,7 @@ lemma reflSubst_j : ym(ii.reflSubst a) ≫ j i a C r r_tp = r := by
   . simp [IsPullback.of_id_fst]
 
 variable (b : y(Γ) ⟶ M.Tm) (b_tp : b ≫ M.tp = a ≫ M.tp)
-  (h : y(Γ) ⟶ M.Tm) (h_tp : h ≫ M.tp = ii.isKernelPair.lift b a (by aesop) ≫ ii.Id)
+  (h : y(Γ) ⟶ M.Tm) (h_tp : h ≫ M.tp = ii.isKernelPair.lift b a b_tp ≫ ii.Id)
 
 def endPtSubst : Γ ⟶ ii.motiveCtx a :=
   M.substCons (M.substCons (𝟙 _) _ b (by aesop)) _ h (by

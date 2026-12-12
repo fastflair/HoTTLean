@@ -1,5 +1,10 @@
-import Poly.UvPoly.Basic
-import HoTTLean.ForMathlib
+module
+
+public import Poly.UvPoly.Basic
+public import HoTTLean.ForMathlib
+
+
+@[expose] public section
 
 open CategoryTheory Limits
 
@@ -437,7 +442,7 @@ lemma snd'_eq_snd' (pair : Γ ⟶ P @ X) {R f g} (H : IsPullback (P := R) f g (f
 set_option backward.isDefEq.respectTransparency false in
 @[simp]
 lemma snd'_mk' (b : Γ ⟶ B) {R f g} (H : IsPullback (P := R) f g b P.p) (x : R ⟶ X) :
-    snd' P X (mk' P X b H x) (by rwa [fst_mk']) = x := by
+    snd' P X (mk' P X b H x) (f := f) (g := g) (by rwa [fst_mk']) = x := by
   have : comparison (c := fan P X) (mk' P X b H x) ≫ _ =
       (pullback.congrHom (f₁ := mk' P X b H x ≫ _) ..).hom ≫ _ :=
     partialProd.lift_snd ⟨fan P X, isLimitFan P X⟩ b (H.isoPullback.inv ≫ x)
@@ -467,7 +472,7 @@ theorem snd'_comp_left (pair : Γ ⟶ P @ X)
     {R f g} (H : IsPullback (P := R) f g (fst P X pair) P.p)
     {Δ} (σ : Δ ⟶ Γ)
     {R' f' g'} (H' : IsPullback (P := R') f' g' (σ ≫ fst P X pair) P.p) :
-    snd' P X (σ ≫ pair) (by convert H'; rw [fst_comp_left]) =
+    snd' P X (σ ≫ pair) (f := f') (g := g') (by convert H'; rw [fst_comp_left]) =
     H.lift (f' ≫ σ) g' (by simp [H'.w]) ≫ snd' P X pair H := by
   simp only [snd'_eq, ← Category.assoc]
   congr 2
@@ -478,7 +483,7 @@ theorem snd'_comp_left (pair : Γ ⟶ P @ X)
 set_option backward.isDefEq.respectTransparency false in
 theorem snd'_comp_right (pair : Γ ⟶ P @ X)
     {R f1 f2} (H : IsPullback (P := R) f1 f2 (fst P X pair) P.p) :
-    snd' P Y (pair ≫ P.functor.map f) (by rwa [fst_comp_right]) =
+    snd' P Y (pair ≫ P.functor.map f) (f := f1) (g := f2) (by rwa [fst_comp_right]) =
     snd' P X pair H ≫ f := by
   simp [snd'_eq, fan_snd, ε]
   have := congr($((ExponentiableMorphism.ev P.p).naturality ((Over.star E).map f)).left ≫ prod.snd)
@@ -501,7 +506,7 @@ set_option backward.isDefEq.respectTransparency false in
 lemma ext' {pair₁ pair₂ : Γ ⟶ P @ X}
     {R f g} (H : IsPullback (P := R) f g (fst P X pair₁) P.p)
     (h1 : fst P X pair₁ = fst P X pair₂)
-    (h2 : snd' P X pair₁ H = snd' P X pair₂ (by rwa [h1] at H)) :
+    (h2 : snd' P X pair₁ H = snd' P X pair₂ (f := f) (g := g) (by rwa [h1] at H)) :
     pair₁ = pair₂ := by
   simp [fst_eq] at h1 H
   apply UvPoly.hom_ext (P := P) (X := X) h1
@@ -826,7 +831,7 @@ set_option backward.isDefEq.respectTransparency false in
 lemma snd'_verticalNatTrans_app {Γ : C} (X : C) (pair : Γ ⟶ Q @ X) {R f g}
     (H : IsPullback (P := R) f g (Equiv.fst Q X pair) Q.p) {R' f' g'}
     (H' : IsPullback (P := R') f' g' (Equiv.fst Q X pair) P.p) :
-    Equiv.snd' P X (pair ≫ (verticalNatTrans P Q ρ h).app X) (by
+    Equiv.snd' P X (pair ≫ (verticalNatTrans P Q ρ h).app X) (f := f') (g := g') (by
       rw [← fst_verticalNatTrans_app] at H'
       exact H') =
     (H.lift f' (g' ≫ ρ) (by simp [H'.w, h])) ≫

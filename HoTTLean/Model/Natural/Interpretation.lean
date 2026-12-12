@@ -1,7 +1,12 @@
-import HoTTLean.Syntax.Inversion
-import HoTTLean.Model.Natural.UHom
+module
 
-import HoTTLean.ForMathlib
+public import HoTTLean.Syntax.Inversion
+public import HoTTLean.Model.Natural.UHom
+
+public import HoTTLean.ForMathlib
+
+
+@[expose] public section
 
 macro "simp_part" loc:(Lean.Parser.Tactic.location)? : tactic =>
   `(tactic| simp only [
@@ -1319,7 +1324,7 @@ def interpTy (H : E ∣ Γ ⊢[l] A) : y(I.interpCtx H.wf_ctx |>.1) ⟶ (s[l]'(H
     cases Part.mem_unique (I.interpCtx_mem H.wf_ctx) h1
     apply Part.dom_iff_mem.mpr h2
 
-@[simp] theorem interpTy_mem (H : E ∣ Γ ⊢[l] A) : I.interpTy H ∈ I.ofType _ l A :=
+@[simp] theorem interpTy_mem (H : E ∣ Γ ⊢[l] A) : I.interpTy H ∈ I.ofType _ l A (H.lt_slen slen) :=
   Part.get_mem ..
 
 theorem interpTy_eq (H : E ∣ Γ ⊢[l] A ≡ B) :
@@ -1337,7 +1342,7 @@ def interpTm (H : E ∣ Γ ⊢[l] t : A) :
     cases Part.mem_unique (I.interpCtx_mem H.wf_ctx) h1
     exact h2
 
-@[simp] theorem interpTm_mem (H : E ∣ Γ ⊢[l] t : A) : I.interpTm H ∈ I.ofTerm _ l t :=
+@[simp] theorem interpTm_mem (H : E ∣ Γ ⊢[l] t : A) : I.interpTm H ∈ I.ofTerm _ l t (H.lt_slen slen) :=
   Part.get_mem ..
 
 @[simp] theorem interpTm_tp (H : E ∣ Γ ⊢[l] t : A) :

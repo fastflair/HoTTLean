@@ -1,7 +1,7 @@
 import Lake
 open Lake DSL
 
-require Poly from git "https://github.com/witt3rd/Poly" @ "cb60bec9b6ce84a77cbbfa8ac5f0fde1eb27e38d"
+require Poly from git "https://github.com/witt3rd/Poly" @ "01194cfc7d184d8a552e243d2c1d34f38d8068f8"
 
 meta if get_config? env = some "dev" then
 require «doc-gen4» from git
