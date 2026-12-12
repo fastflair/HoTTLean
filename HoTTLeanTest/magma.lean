@@ -14,38 +14,12 @@ noncomputable section
 
 namespace HoTT0
 
-hott0 def isContr₀ (A : Type) : Type := Σ (a : A), (∀ (b : A), Identity a b)
-
 hott0 def ap {A B : Type} (f : A → B) {a a' : A} (p : Identity a a') : Identity (f a) (f a') :=
   p.rec (Identity.rfl₀)
 
 hott0 def ap₂ {A B C : Type} (f : A → B → C) {a a' : A} {b b' : B}
     (p : Identity a a') (q : Identity b b') : Identity (f a b) (f a' b') :=
   p.rec (ap (f a) q)
-
-hott0 def Sigma.eta {A : Type} {B : A → Type} (w : Σ (a : A), B a) :
-    Identity w ⟨w.1, w.2⟩ := Identity.rfl₀
-
-hott0 def Sigma.eq {A : Type} {B : A → Type} {w w' : Σ (a : A), B a}
-    (p : Identity w.1 w'.1)
-    (q : Identity (p.rec w.2) w'.2)
-    : Identity w w' :=
-  @Identity.rec
-    A
-    w.1
-    (fun x p' => ∀ (b' : B x), Identity (p'.rec w.2) b' → Identity w ⟨x, b'⟩)
-    (fun b' q' =>
-      @Identity.rec
-        (B w.1)
-        w.2
-        (fun b'' _ => Identity w ⟨w.1, b''⟩)
-        Identity.rfl₀
-        b'
-        q')
-    w'.1
-    p
-    w'.2
-    q
 
 hott0 def Sigma.eq₁ {A : Type 1} {B : A → Type} {w w' : Σ (a : A), B a}
     (p : Identity w.1 w'.1)
