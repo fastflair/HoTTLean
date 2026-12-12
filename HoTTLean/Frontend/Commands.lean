@@ -17,26 +17,43 @@ def envDiff (old new : Environment) : Array ConstantInfo := Id.run do
     ret := ret.push i
   return ret
 
-/-- Find axioms used by the given constant in the given environment,
-and return them as an axiom environment.
-Assumes that all such axioms are present in the ambient environment
-as definitions of type `CheckedAx _` under the same name. -/
-def computeAxioms (thyEnv : Environment) (constNm : Name) : MetaM ((E : Q(Axioms Name)) × Q(($E).Wf)) := do
-  let axioms ← withEnv thyEnv <| collectAxioms constNm
-  -- The output includes `constNm` if it is itself an axiom.
-  let axioms := axioms.filter (· != constNm)
-  -- Order the axioms by '`a` uses `b`'.
-  let mut axiomAxioms : Std.HashMap Name (Array Name) := {}
-  for axNm in axioms do
-    let axioms ← withEnv thyEnv <| collectAxioms axNm
-    let axioms := axioms.filter (· != axNm)
-    axiomAxioms := axiomAxioms.insert axNm axioms
-  let mut axioms := axioms.qsort (fun a b => axiomAxioms[b]!.contains a)
-  -- HACK: replace `sorryAx` with our universe-monomorphic versions.
-  if let some i := axioms.findIdx? (· == ``sorryAx) then
-    axioms := axioms.set! i `sorryAx₀
-    for i in [1:univMax] do
-      axioms := axioms.push (Name.anonymous.str s!"sorryAx{Nat.subDigitChar i}")
+/-- Collect all `CheckedAx` names transitively referenced by `es` (and `sorryAx` if used by
+`origNm` in `thyEnv`), in topological dependency order. -/
+private partial def collectCheckedAxOrder (thyEnv : Environment) (origNm : Name)
+    (es : Array Lean.Expr) : MetaM (Array Name) := do
+  let extEnv ← getEnv
+  let rec visitExpr (e : Lean.Expr) : StateRefT (NameSet × Array Name) MetaM Unit := do
+    for c in e.getUsedConstants do
+      if let some ci := extEnv.find? c then
+        if ci.type.isAppOfArity' ``CheckedAx 2 then
+          if !(← get).1.contains c then
+            modify fun (vis, ord) => (vis.insert c, ord)
+            let #[_, axE] := ci.type.getAppArgs | pure ()
+            visitExpr axE
+            modify fun (vis, ord) => (vis, ord.push c)
+        else if ci.type.isAppOfArity' ``CheckedDef 2 then
+          let #[_, defE] := ci.type.getAppArgs | pure ()
+          visitExpr defE
+  let (_, (_, ord)) ← (show StateRefT (NameSet × Array Name) MetaM Unit from do
+    for e in es do
+      visitExpr e
+    -- HACK: replace `sorryAx` with our universe-monomorphic versions.
+    let thyAxioms ← withEnv thyEnv <| collectAxioms origNm
+    if thyAxioms.contains ``sorryAx then
+      for i in [0:univMax] do
+        let sNm := Name.anonymous.str s!"sorryAx{Nat.subDigitChar i}"
+        if let some ci := extEnv.find? sNm then
+          if ci.type.isAppOfArity' ``CheckedAx 2 then
+            if !(← get).1.contains sNm then
+              modify fun (vis, ord) => (vis.insert sNm, ord)
+              let #[_, axE] := ci.type.getAppArgs | pure ()
+              visitExpr axE
+              modify fun (vis, ord) => (vis, ord.push sNm)
+  ).run (({} : NameSet), (#[] : Array Name))
+  return ord
+
+/-- Build an axiom environment `(E, Ewf)` from an ordered list of `CheckedAx` names. -/
+def buildAxiomsEnv (axioms : Array Name) : MetaM ((E : Q(Axioms Name)) × Q(($E).Wf)) := do
   let mut E : Q(Axioms Name) := q(.empty _)
   let mut Ewf : Q(($E).Wf) := q(Axioms.empty_wf _)
   for axNm in axioms do
@@ -59,16 +76,74 @@ def computeAxioms (thyEnv : Environment) (constNm : Name) : MetaM ((E : Q(Axioms
     Ewf := Ewf''
   return ⟨E, Ewf⟩
 
-/-- Add an axiom `ci` defined in environment `thyEnv`
+/-- Find axioms used by the given constant in the given environment,
+and return them as an axiom environment.
+Assumes that all such axioms are present in the ambient environment
+as definitions of type `CheckedAx _` under the same name. -/
+def computeAxioms (thyEnv : Environment) (constNm : Name) : MetaM ((E : Q(Axioms Name)) × Q(($E).Wf)) := do
+  let axioms ← withEnv thyEnv <| collectAxioms constNm
+  -- The output includes `constNm` if it is itself an axiom.
+  let axioms := axioms.filter (· != constNm)
+  -- Order the axioms by '`a` uses `b`'.
+  let mut axiomAxioms : Std.HashMap Name (Array Name) := {}
+  for axNm in axioms do
+    let axioms ← withEnv thyEnv <| collectAxioms axNm
+    let axioms := axioms.filter (· != axNm)
+    axiomAxioms := axiomAxioms.insert axNm axioms
+  let mut axioms := axioms.qsort (fun a b => axiomAxioms[b]!.contains a)
+  -- HACK: replace `sorryAx` with our universe-monomorphic versions.
+  if let some i := axioms.findIdx? (· == ``sorryAx) then
+    axioms := axioms.set! i `sorryAx₀
+    for i in [1:univMax] do
+      axioms := axioms.push (Name.anonymous.str s!"sorryAx{Nat.subDigitChar i}")
+  buildAxiomsEnv axioms
+
+mutual
+
+/-- On-demand monomorphization of a universe-polymorphic SynthLean constant `nm.{lvls}`. -/
+partial def resolvePolyConst (thyEnv : Environment) (nm : Name) (lvls : List Nat)
+    (extEnv : Environment) : MetaM (Environment × Lean.Expr) := do
+  let monoNm := mkMonoName nm lvls
+  let lvlsL := lvls.map Level.ofNat
+  withEnv extEnv do
+    let ci ← withEnv thyEnv <| getConstInfo nm
+    match ci with
+    | .defnInfo i =>
+      if !(← getEnv).contains monoNm then
+        let monoVal : DefinitionVal := { i with
+          name := monoNm
+          levelParams := []
+          type := i.type.instantiateLevelParams i.levelParams lvlsL
+          value := i.value.instantiateLevelParams i.levelParams lvlsL
+        }
+        addCheckedDefMono thyEnv i.name monoVal
+      let expr ← Meta.mkAppM ``CheckedDef.val #[.const monoNm []]
+      return (← getEnv, expr)
+    | .axiomInfo i =>
+      if !(← getEnv).contains monoNm then
+        let monoVal : AxiomVal := { i with
+          name := monoNm
+          levelParams := []
+          type := i.type.instantiateLevelParams i.levelParams lvlsL
+        }
+        addCheckedAxMono thyEnv i.name monoVal
+      let expr ← Meta.mkAppM ``CheckedAx.val #[.const monoNm []]
+      return (← getEnv, expr)
+    | _ =>
+      throwError "unsupported constant (not a `def` or an `axiom`){indentExpr (.const nm lvlsL)}"
+
+/-- Add a monomorphic axiom `ci` (originating from `origNm` in `thyEnv`)
 to the Lean environment as a `CheckedAx`. -/
-def addCheckedAx (thyEnv : Environment) (ci : AxiomVal) : MetaM Unit := do
+partial def addCheckedAxMono (thyEnv : Environment) (origNm : Name) (ci : AxiomVal) : MetaM Unit := do
   let env ← getEnv
-  let (l, T) ← withEnv thyEnv do
-    try translateAsTp ci.type |>.run env
+  let ((l, T), env₁) ← withEnv thyEnv do
+    try translateAsTp ci.type |>.runWith env (resolvePolyConst thyEnv)
     catch e =>
       throwError "failed to translate type{Lean.indentExpr ci.type}\nerror: {e.toMessageData}"
+  setEnv env₁
 
-  let ⟨axioms, wf_axioms⟩ ← computeAxioms thyEnv ci.name
+  let axOrder ← collectCheckedAxOrder thyEnv origNm #[T]
+  let ⟨axioms, wf_axioms⟩ ← buildAxiomsEnv axOrder
   have name : Q(Name) := toExpr ci.name
   let .inr _ ← lookupAxiom q($axioms) q($name)
     | throwError "internal error: axiom '{ci.name}' has already been added, \
@@ -96,21 +171,24 @@ def addCheckedAx (thyEnv : Environment) (ci : AxiomVal) : MetaM Unit := do
     safety := .safe
   }
 
-/-- Add a definition `ci` defined in environment `thyEnv`
+/-- Add a monomorphic definition `ci` (originating from `origNm` in `thyEnv`)
 to the Lean environment as a `CheckedDef`. -/
-def addCheckedDef (thyEnv : Environment) (ci : DefinitionVal) : MetaM Unit := do
+partial def addCheckedDefMono (thyEnv : Environment) (origNm : Name) (ci : DefinitionVal) :
+    MetaM Unit := do
   let env ← getEnv
-  let (l, T) ← withEnv thyEnv do
-    try translateAsTp ci.type |>.run env
+  let ((l, T), env₁) ← withEnv thyEnv do
+    try translateAsTp ci.type |>.runWith env (resolvePolyConst thyEnv)
     catch e =>
       throwError "failed to translate type{Lean.indentExpr ci.type}\nerror: {e.toMessageData}"
-  let (k, t) ← withEnv thyEnv do
-    try translateAsTm ci.value |>.run env
+  let ((k, t), env₂) ← withEnv thyEnv do
+    try translateAsTm ci.value |>.runWith env₁ (resolvePolyConst thyEnv)
     catch e =>
       throwError "failed to translate term{Lean.indentExpr ci.value}\nerror: {e.toMessageData}"
+  setEnv env₂
   if l != k then throwError "internal error: inferred level mismatch"
 
-  let ⟨axioms, wf_axioms⟩ ← computeAxioms thyEnv ci.name
+  let axOrder ← collectCheckedAxOrder thyEnv origNm #[T, t]
+  let ⟨axioms, wf_axioms⟩ ← buildAxiomsEnv axOrder
   TypecheckerM.run do
   let Twf ← checkTp q($axioms) q($wf_axioms) q([]) q($l) q($T)
   let ⟨vT, vTeq⟩ ← evalTpId q(show TpEnv Lean.Name from []) q($T)
@@ -138,6 +216,18 @@ def addCheckedDef (thyEnv : Environment) (ci : DefinitionVal) : MetaM Unit := do
     safety := .safe
   }
 
+end
+
+/-- Add an axiom `ci` defined in environment `thyEnv`
+to the Lean environment as a `CheckedAx`. -/
+def addCheckedAx (thyEnv : Environment) (ci : AxiomVal) : MetaM Unit :=
+  addCheckedAxMono thyEnv ci.name ci
+
+/-- Add a definition `ci` defined in environment `thyEnv`
+to the Lean environment as a `CheckedDef`. -/
+def addCheckedDef (thyEnv : Environment) (ci : DefinitionVal) : MetaM Unit :=
+  addCheckedDefMono thyEnv ci.name ci
+
 def elabAxiom (thyNm : Name) (stx : Syntax) : CommandElabM Unit := do
   let thyData ← getTheoryData thyNm
   let thyEnv' ← withEnv thyData.env do Command.elabDeclaration stx; getEnv
@@ -149,7 +239,8 @@ def elabAxiom (thyNm : Name) (stx : Syntax) : CommandElabM Unit := do
     | throwError "expected exactly one axiom, got {diff.size}:\
       {Lean.indentD ""}{diff.map (·.name)}"
   saveShallowTheoryConst thyNm (.axiomInfo i)
-  Command.liftTermElabM <| addCheckedAx thyEnv' i
+  if i.levelParams.isEmpty then
+    Command.liftTermElabM <| addCheckedAx thyEnv' i
 
 def elabDeclaration (thyNm : Name) (stx : Syntax) : CommandElabM Unit := do
   let thyData ← getTheoryData thyNm
@@ -162,7 +253,8 @@ def elabDeclaration (thyNm : Name) (stx : Syntax) : CommandElabM Unit := do
     | throwError "expected exactly one definition, got {diff.size}:\
       {Lean.indentD ""}{diff.map (·.name)}"
   saveShallowTheoryConst thyNm (.defnInfo i)
-  Command.liftTermElabM <| addCheckedDef thyEnv' i
+  if i.levelParams.isEmpty then
+    Command.liftTermElabM <| addCheckedDef thyEnv' i
 
 /-- Declare a new SynthLean theory with the given name.
 Theories start off with no axioms or definitions.

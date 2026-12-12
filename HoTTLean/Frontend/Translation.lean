@@ -13,18 +13,33 @@ initialize
   registerTraceClass (traceClsTranslation ++ `tp) (inherited := true)
   registerTraceClass (traceClsTranslation ++ `tm) (inherited := true)
 
+/-- Canonical external name for a universe-monomorphized SynthLean declaration. -/
+def mkMonoName (nm : Name) (lvls : List Nat) : Name :=
+  if lvls.isEmpty then nm
+  else nm.appendAfter ("_u_" ++ "_".intercalate (lvls.map toString))
+
 structure Context where
   /-- The position of an `FVarId` is its de Bruijn index. -/
   bvars : List FVarId := []
-  /-- The ordinary (external) Lean environment. -/
-  extEnv : Environment
+  /-- Resolve a universe-polymorphic constant `nm.{lvls}` to a monomorphic
+  `CheckedDef.val` or `CheckedAx.val` expression, updating the external environment. -/
+  resolvePolyConst : Name → List Nat → Environment → MetaM (Environment × Lean.Expr) :=
+    fun nm _ _ =>
+      throwError "unsupported constant (universe-polymorphic){indentExpr (.const nm [])}"
 
 /-- `TranslateM` computations run in the internal environment
-(otherwise operations such as type inference on internal constants wouldn't work). -/
-abbrev TranslateM := ReaderT Context MetaM
+(otherwise operations such as type inference on internal constants wouldn't work),
+while threading the external environment in state so universe-polymorphic constants
+can be monomorphized on demand. -/
+abbrev TranslateM := ReaderT Context (StateRefT Environment MetaM)
+
+def TranslateM.runWith {α : Type} (x : TranslateM α) (extEnv : Environment)
+    (resolvePolyConst : Name → List Nat → Environment → MetaM (Environment × Lean.Expr)) :
+    MetaM (α × Environment) :=
+  (ReaderT.run x { resolvePolyConst }).run extEnv
 
 def TranslateM.run {α : Type} (x : TranslateM α) (extEnv : Environment) : MetaM α :=
-  ReaderT.run x { extEnv }
+  (·.1) <$> (ReaderT.run x {}).run extEnv
 
 def withBinder {α : Type} (x : Lean.Expr) (k : TranslateM α) : TranslateM α := do
   withReader (fun s => { s with bvars := x.fvarId! :: s.bvars }) k
@@ -68,7 +83,8 @@ the output is well-typed in MLTT. -/
 partial def translateAsTp (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)) := do
   Lean.withTraceNode (ε := Lean.Exception) (traceClsTranslation ++ `tp) (fun
     | .ok ⟨l, A⟩ => do
-      let mA : MessageData ← withEnv (← read).extEnv <| addMessageContextPartial A
+      let extEnv ← get
+      let mA : MessageData ← withEnv extEnv <| addMessageContextPartial A
       return m!"✅️ {e} [{l}]⇒ {mA}"
     | .error _ => return m!"❌️ {e} ⇒ _") do
   if !isType e then
@@ -91,7 +107,8 @@ partial def translateAsTp (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)
 partial def translateAsTm (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)) := do
   Lean.withTraceNode (ε := Lean.Exception) (traceClsTranslation ++ `tm) (fun
     | .ok ⟨l, a⟩ => do
-      let ma : MessageData ← withEnv (← read).extEnv <| addMessageContextPartial a
+      let extEnv ← get
+      let ma : MessageData ← withEnv extEnv <| addMessageContextPartial a
       return m!"✅️ {e} [{l}]⇒ {ma}"
     | .error _ => return m!"❌️ {e} ⇒ _") do
   if isType e then
@@ -197,12 +214,21 @@ partial def translateAsTm (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)
     let n ← getSortLevel l
     -- We translate internal constants to projections from external constants.
     let ci ← getConstInfo nm
-    withEnv (← read).extEnv do
+    let extEnv ← get
+    withEnv extEnv do
       match ci with
       | .defnInfo i => return ⟨n, ← mkAppM ``CheckedDef.val #[.const i.name []]⟩
       | .axiomInfo i => return ⟨n, ← mkAppM ``CheckedAx.val #[.const i.name []]⟩
       | _ => throwError "unsupported constant (not a `def` or an `axiom`){indentExpr e}"
-  | .const .. => throwError "unsupported constant (universe-polymorphic){indentExpr e}"
+  | .const nm ls =>
+    let eTp ← inferType e
+    let .sort l ← inferType eTp | throwError "internal error (sort)"
+    let n ← getSortLevel l
+    let ns ← ls.mapM fun u => getSortLevel u.succ
+    let extEnv ← get
+    let (extEnv', deepExpr) ← (← read).resolvePolyConst nm ns extEnv
+    set extEnv'
+    return ⟨n, deepExpr⟩
   | e => throwError "unsupported term{indentExpr e}"
 
 end

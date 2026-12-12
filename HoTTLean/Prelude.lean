@@ -14,7 +14,17 @@ inductive Identity {α : Type u} : α → α → Type u where
 
 namespace Identity
 
--- FIXME: add universe polymorphism via `(l : Nat) → { d : CheckedAx .. // d.l = l }`
+@[match_pattern] def rfl {α : Type u} {a : α} : Identity a a :=
+  Identity.refl a
+
+@[symm] noncomputable def symm {α : Type u} {a b : α} (h : Identity a b) : Identity b a :=
+  h.rec .rfl
+
+noncomputable def trans {α : Type u} {a b c : α} (h₁ : Identity a b) (h₂ : Identity b c) :
+    Identity a c :=
+  h₂.rec h₁
+
+-- Monomorphic prelude aliases retained for backwards compatibility.
 @[match_pattern] def rfl₀ {α : Type 0} {a : α} : Identity a a :=
   Identity.refl a
 
