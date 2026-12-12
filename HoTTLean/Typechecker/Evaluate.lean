@@ -13,6 +13,56 @@ open Qq
 -- Qq bug: shadowing by `u : Q(Expr)` below causes 'unbound level param' errors.
 variable {_u : Lean.Level} {χ : Q(Type _u)}
 
+private def isExprCtor (nm : Lean.Name) : Bool :=
+  nm == ``Expr.bvar || nm == ``Expr.ax || nm == ``Expr.pi || nm == ``Expr.lam ||
+  nm == ``Expr.app || nm == ``Expr.sigma || nm == ``Expr.pair || nm == ``Expr.fst ||
+  nm == ``Expr.snd || nm == ``Expr.Id || nm == ``Expr.refl || nm == ``Expr.idRec ||
+  nm == ``Expr.univ || nm == ``Expr.el || nm == ``Expr.code
+
+private def isValCtor (nm : Lean.Name) : Bool :=
+  nm == ``Val.pi || nm == ``Val.lam || nm == ``Val.sigma || nm == ``Val.pair ||
+  nm == ``Val.Id || nm == ``Val.refl || nm == ``Val.univ || nm == ``Val.el ||
+  nm == ``Val.code || nm == ``Val.neut
+
+/-- Fast WHNF for `SynthLean.Expr`: skips `Meta.whnf` when already constructor-headed. -/
+def whnfExpr (e : Q(Expr $χ)) : Lean.MetaM Q(Expr $χ) :=
+  match e.getAppFn with
+  | .const nm _ => if isExprCtor nm then pure e else Lean.Meta.whnf e
+  | _ => Lean.Meta.whnf e
+
+/-- Fast WHNF for `SynthLean.Val`: skips `Meta.whnf` when already constructor-headed. -/
+def whnfVal (v : Q(Val $χ)) : Lean.MetaM Q(Val $χ) :=
+  match v.getAppFn with
+  | .const nm _ => if isValCtor nm then pure v else Lean.Meta.whnf v
+  | _ => Lean.Meta.whnf v
+
+private partial def evalTpEnvGetElemFast? (vΓ : Lean.Expr) (idx : Nat) :
+    Option (Lean.Expr × Nat) :=
+  match vΓ.getAppFn, vΓ.getAppArgs with
+  | .const ``List.cons _, #[_, head, tail] =>
+    match idx with
+    | 0 =>
+      match head.getAppFn, head.getAppArgs with
+      | .const ``Prod.mk _, #[_, _, vA, _] =>
+        (evalListLengthFast tail).map fun len => (vA, len)
+      | _, _ => none
+    | idx' + 1 => evalTpEnvGetElemFast? tail idx'
+  | _, _ => none
+
+private partial def evalEnvGetElemFast? (env : Q(List (Val $χ))) (idx : Nat) :
+    Option Q(Val $χ) :=
+  match env.getAppFn, env.getAppArgs with
+  | .const ``List.cons _, #[_, x, xs] =>
+    match idx with
+    | 0 => some x
+    | idx' + 1 => evalEnvGetElemFast? xs idx'
+  | .const ``TpEnv.toEnv _, #[_, vΓ] =>
+    (evalTpEnvGetElemFast? vΓ idx).map fun (vA, len) =>
+      let vA : Q(Val $χ) := vA
+      let lenE : Q(Nat) := Lean.mkNatLit len
+      q(.neut (.bvar $lenE) $vA)
+  | _, _ => none
+
 mutual
 
 /-- Evaluate a type in an environment of values.
@@ -31,7 +81,7 @@ partial def evalTp (env : Q(List (Val $χ))) (T' : Q(Expr $χ)) :
   Then we'd need to evaluate them in `lookup`,
   and other places where compound quotations are produced.
   On the other hand, lazy evaluation may be more efficient. -/
-  let T : Q(Expr $χ) ← Lean.Meta.whnf T'
+  let T : Q(Expr $χ) ← whnfExpr T'
   have _ : $T =Q $T' := .unsafeIntro
   match T with
   | ~q(.pi $l $l' $A $B) => do
@@ -90,7 +140,7 @@ partial def evalTm (env : Q(List (Val $χ))) (t' : Q(Expr $χ)) :
   eventually (fun ⟨v, pf⟩ =>
     modify fun st => { st with evalTm := st.evalTm.insert key (v, pf) }) do
   -- TODO: see comment at `evalTp`.
-  let t : Q(Expr $χ) ← Lean.Meta.whnf t'
+  let t : Q(Expr $χ) ← whnfExpr t'
   have _ : $t =Q $t' := .unsafeIntro
   match t with
   | ~q(.ax $c $A) =>
@@ -109,7 +159,10 @@ partial def evalTm (env : Q(List (Val $χ))) (t' : Q(Expr $χ)) :
     /- We evaluate the list access and error if a concrete element doesn't pop out.
     We do this (instead of producing e.g. `q($env[$i]? |>.getD default)`) to catch errors here,
     rather than when the value is weak-head normalized and inspected at a later point. -/
-    let v : Q(Option (Val $χ)) ← Lean.Meta.whnf q($env[$i]?)
+    let v : Q(Option (Val $χ)) ←
+      match (evalNatFast i).bind (evalEnvGetElemFast? env) with
+      | some v' => pure q(some $v')
+      | none => Lean.Meta.whnf q($env[$i]?)
     let ~q(some $v') := v
       | throwError "bvar {i} may be out of range\
         in evaluation environment{Lean.indentExpr env}\n\
@@ -230,7 +283,7 @@ partial def evalValTp (env : Q(List (Val $χ))) (vT' : Q(Val $χ)) :
   if let some (v, pf) := (← get).evalValTp[key]? then return ⟨v, pf⟩
   eventually (fun ⟨v, pf⟩ =>
     modify fun st => { st with evalValTp := st.evalValTp.insert key (v, pf) }) do
-  let vT : Q(Val $χ) ← Lean.Meta.whnf vT'
+  let vT : Q(Val $χ) ← whnfVal vT'
   have _ : $vT =Q $vT' := .unsafeIntro
   match vT with
   | ~q(.pi $k $k' $vA $vB) =>
@@ -383,7 +436,13 @@ partial def evalNeutTm (env : Q(List (Val $χ))) (nt : Q(Neut $χ)) :
       simpa [Expr.subst_of_isClosed _ Al.2.1] using $vApost env vA
     )⟩
   | ~q(.bvar $i) =>
-    let v : Q(Option (Val $χ)) ← Lean.Meta.whnf q($env[($env).length - $i - 1]?)
+    let v : Q(Option (Val $χ)) ←
+      match evalListLengthFast env, evalNatFast i with
+      | some len, some idx =>
+        match evalEnvGetElemFast? env (len - idx - 1) with
+        | some v' => pure q(some $v')
+        | none => Lean.Meta.whnf q($env[($env).length - $i - 1]?)
+      | _, _ => Lean.Meta.whnf q($env[($env).length - $i - 1]?)
     let ~q(some $v') := v
       | throwError "bvar {i} may be out of range in evaluation environment{Lean.indentExpr env}\n\
         note: expected 'some _', got{Lean.indentExpr v}"

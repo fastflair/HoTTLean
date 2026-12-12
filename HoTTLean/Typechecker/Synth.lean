@@ -38,13 +38,33 @@ partial def lookupVar (vΓ : Q(TpEnv Lean.Name)) (i : Q(Nat)) :
       exact ⟨_, vA.wk vB.wf_tp, lk.succ ..⟩
     )⟩
 
+private partial def evalNameFast (e : Lean.Expr) : Option Lean.Name :=
+  match e.getAppFn, e.getAppArgs with
+  | .const ``Lean.Name.anonymous _, #[] => some .anonymous
+  | .const ``Lean.Name.str _, #[p, .lit (.strVal s)] => (·.str s) <$> evalNameFast p
+  | .const ``Lean.Name.num _, #[p, n] => Lean.Name.num <$> evalNameFast p <*> evalNatFast n
+  | .const ``Lean.Name.mkStr1 _, #[.lit (.strVal s1)] => some (.mkStr1 s1)
+  | .const ``Lean.Name.mkStr2 _, #[.lit (.strVal s1), .lit (.strVal s2)] => some (.mkStr2 s1 s2)
+  | .const ``Lean.Name.mkStr3 _, #[.lit (.strVal s1), .lit (.strVal s2), .lit (.strVal s3)] =>
+    some (.mkStr3 s1 s2 s3)
+  | .const ``Lean.Name.mkStr4 _, #[.lit (.strVal s1), .lit (.strVal s2), .lit (.strVal s3), .lit (.strVal s4)] =>
+    some (.mkStr4 s1 s2 s3 s4)
+  | _, _ => none
+
+private def decideNameEqFast (c' c : Q(Lean.Name)) : Lean.MetaM Q(Bool) := do
+  if c' == c then
+    return q(true)
+  if let (some n', some n) := (evalNameFast c', evalNameFast c) then
+    return if n' == n then q(true) else q(false)
+  Lean.Meta.whnf q(decide ($c' = $c))
+
 partial def lookupAxiom (E : Q(Axioms Lean.Name)) (c : Q(Lean.Name)) : Lean.MetaM
     ((A : Q(Expr Lean.Name)) × (l : Q(Nat)) × Q(∃ h, $E $c = some ⟨($A, $l), h⟩) ⊕
       Q($E $c = none)) := do
   match E with
   | ~q(.empty _) => return .inr q(by rfl)
   | ~q(Axioms.snoc $E' $l $c' $A $l_le $A_cl) =>
-    let b : Q(Bool) ← Lean.Meta.whnf q(decide ($c' = $c))
+    let b : Q(Bool) ← decideNameEqFast c' c
     have : $b =Q decide ($c' = $c) := .unsafeIntro
     match b with
     | ~q(true) =>
@@ -79,7 +99,22 @@ partial def lookupAxiom (E : Q(Axioms Lean.Name)) (c : Q(Lean.Name)) : Lean.Meta
     | .inr h => return .inr q($h)
   | _ => throwError "unsupported axiom environment{Lean.indentExpr E}"
 
+private partial def tryAxiomsLePrefix (E E' : Q(Axioms Lean.Name)) : Option Q($E ≤ $E') :=
+  if E == E' then
+    have : $E =Q $E' := .unsafeIntro
+    some q(fun _ _ h => h)
+  else
+    match E'.getAppFn, E'.getAppArgs with
+    | .const ``CheckedAx.snocAxioms _, #[_, E₀Raw, axRaw] =>
+      have E₀ : Q(Axioms Lean.Name) := E₀Raw
+      have ax : Q(CheckedAx $E₀) := axRaw
+      have : $E' =Q ($ax).snocAxioms := .unsafeIntro
+      (tryAxiomsLePrefix E E₀).map fun le => q(Trans.trans $le ($ax).le_snocAxioms)
+    | _, _ => none
+
 partial def checkAxiomsLe (E E' : Q(Axioms Lean.Name)) : Lean.MetaM Q($E ≤ $E') := do
+  if let some pf := tryAxiomsLePrefix E E' then
+    return pf
   match E with
   | ~q(.empty _) => return q(($E').empty_le)
   | ~q(Axioms.snoc $E₀ $l' $c' $A' $l_le $A_cl) =>

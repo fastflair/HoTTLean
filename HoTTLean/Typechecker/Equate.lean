@@ -13,9 +13,9 @@ partial def equateTp (d : Q(Nat)) (l : Q(Nat)) (vT' vU' : Q(Val $χ)) :
   if let some pf := (← get).equateTp[key]? then return pf
   eventually (fun pf =>
     modify fun st => { st with equateTp := st.equateTp.insert key pf }) do
-  let vT : Q(Val $χ) ← Lean.Meta.whnf vT'
+  let vT : Q(Val $χ) ← whnfVal vT'
   have _ : $vT =Q $vT' := .unsafeIntro
-  let vU : Q(Val $χ) ← Lean.Meta.whnf vU'
+  let vU : Q(Val $χ) ← whnfVal vU'
   have _ : $vU =Q $vU' := .unsafeIntro
   match vT, vU with
   | ~q(.pi $k $k' $vA $vB), ~q(.pi $m $m' $vA' $vB') => do
@@ -225,7 +225,8 @@ partial def equateNeutTm (d : Q(Nat)) (nt nu : Q(Neut $χ)) :
     modify fun st => { st with equateNeutTm := st.equateNeutTm.insert key pf }) do
   match nt, nu with
   | ~q(.ax $c _), ~q(.ax $c' _) => do
-    let ⟨_⟩ ← assertDefEqQ q($c) q($c')
+    let ⟨_⟩ : PLift ($c =Q $c') ←
+      if c == c' then pure ⟨.unsafeIntro⟩ else liftM (assertDefEqQ q($c) q($c'))
     return q(by as_aux_lemma =>
       introv deq nt nu
       have ⟨_, _, Ec, _, eqt, eq⟩ := nt.inv_ax
