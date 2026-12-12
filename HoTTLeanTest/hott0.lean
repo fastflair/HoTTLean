@@ -152,4 +152,10 @@ theorem hott₀Interp_wf : hott₀Interp.Wf isGrpd₀_all.snocAxioms where
 
 instance : Fact (hott₀Interp.Wf isGrpd₀_all.snocAxioms) := ⟨hott₀Interp_wf⟩
 
+example : hott₀Interp.interpTm isGrpd₀_all.wf_val = isGrpd₀_all_witness := by
+  unfold Interpretation.interpTm Interpretation.ofTerm CheckedAx.val hott₀Interp isGrpd₀_all
+  simp only [Part.pure_eq_some, Part.get_some]
+  conv => rhs; rw [← Category.id_comp isGrpd₀_all_witness]
+  congr 1
+
 end GroupoidSemantics

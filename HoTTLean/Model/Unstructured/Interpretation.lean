@@ -1376,7 +1376,7 @@ theorem ofType_ofTerm_of_ax_le {I J : Interpretation χ s}
   induction e with
   | bvar i =>
     refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun _ _ _ _ h => h⟩
-  | ax c A ihA =>
+  | ax c A _ =>
     refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
     rw [mem_ofTerm_ax] at h ⊢
     rcases h with ⟨sc, hsc, rfl⟩
