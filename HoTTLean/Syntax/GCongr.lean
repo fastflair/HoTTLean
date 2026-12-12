@@ -67,21 +67,21 @@ theorem EqTp.cong_Id_tp {Γ A A' t u l} :
     E ∣ Γ ⊢[l] A ≡ A' →
     E ∣ Γ ⊢[l] t : A →
     E ∣ Γ ⊢[l] u : A →
-    E ∣ Γ ⊢[l] .Id l A t u ≡ .Id l A' t u :=
+    E ∣ Γ ⊢[l] .Id A t u ≡ .Id A' t u :=
   fun A t u => .cong_Id A (.refl_tm t) (.refl_tm u)
 
 @[gcongr]
 theorem EqTp.cong_Id_left {Γ A t t' u l} :
     E ∣ Γ ⊢[l] t ≡ t' : A →
     E ∣ Γ ⊢[l] u : A →
-    E ∣ Γ ⊢[l] .Id l A t u ≡ .Id l A t' u :=
+    E ∣ Γ ⊢[l] .Id A t u ≡ .Id A t' u :=
   fun h h' => .cong_Id (.refl_tp h.wf_tp) h (.refl_tm h')
 
 @[gcongr]
 theorem EqTp.cong_Id_right {Γ A t u u' l} :
     E ∣ Γ ⊢[l] t : A →
     E ∣ Γ ⊢[l] u ≡ u' : A →
-    E ∣ Γ ⊢[l] .Id l A t u ≡ .Id l A t u' :=
+    E ∣ Γ ⊢[l] .Id A t u ≡ .Id A t u' :=
   fun h h' => .cong_Id (.refl_tp h.wf_tp) (.refl_tm h) h'
 
 attribute [gcongr] EqTp.cong_Id
@@ -110,7 +110,7 @@ theorem EqTm.cong_app_cod {Γ A B B' f a l l'} :
     E ∣ (A, l) :: Γ ⊢[l'] B ≡ B' →
     E ∣ Γ ⊢[max l l'] f : .pi l l' A B →
     E ∣ Γ ⊢[l] a : A →
-    E ∣ Γ ⊢[l'] .app l l' B f a ≡ .app l l' B' f a : B.subst a.toSb :=
+    E ∣ Γ ⊢[l'] .app l B f a ≡ .app l B' f a : B.subst a.toSb :=
   fun hBB' hf ha =>
     EqTm.cong_app hBB' (EqTm.refl_tm hf) (EqTm.refl_tm ha)
 
@@ -118,7 +118,7 @@ theorem EqTm.cong_app_cod {Γ A B B' f a l l'} :
 theorem EqTm.cong_app_fn {Γ A B f f' a l l'} :
     E ∣ Γ ⊢[max l l'] f ≡ f' : .pi l l' A B →
     E ∣ Γ ⊢[l] a : A →
-    E ∣ Γ ⊢[l'] .app l l' B f a ≡ .app l l' B f' a : B.subst a.toSb :=
+    E ∣ Γ ⊢[l'] .app l B f a ≡ .app l B f' a : B.subst a.toSb :=
   fun hff' ha =>
     EqTm.cong_app (EqTp.refl_tp hff'.wf_tp.inv_pi.2) hff' (EqTm.refl_tm ha)
 
@@ -126,7 +126,7 @@ theorem EqTm.cong_app_fn {Γ A B f f' a l l'} :
 theorem EqTm.cong_app_arg {Γ A B f a a' l l'} :
     E ∣ Γ ⊢[max l l'] f : .pi l l' A B →
     E ∣ Γ ⊢[l] a ≡ a' : A →
-    E ∣ Γ ⊢[l'] .app l l' B f a ≡ .app l l' B f a' : B.subst a.toSb :=
+    E ∣ Γ ⊢[l'] .app l B f a ≡ .app l B f a' : B.subst a.toSb :=
   fun hf haa' =>
     EqTm.cong_app (EqTp.refl_tp hf.wf_tp.inv_pi.2) (EqTm.refl_tm hf) haa'
 

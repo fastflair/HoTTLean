@@ -170,15 +170,14 @@ partial def checkTp (vΓ : Q(TpEnv Lean.Name)) (l : Q(Nat)) (T : Q(Expr Lean.Nam
       subst_vars
       apply WfTp.sigma <| $Bwf <| vΓ.snoc <| $vAeq vΓ <| $Awf vΓ
     )
-  | ~q(.Id $k $A $a $b) => do
-    let leq ← equateNat q($l) q($k)
-    let Awf ← checkTp q($vΓ) q($k) q($A)
+  | ~q(.Id $A $a $b) => do
+    let Awf ← checkTp q($vΓ) q($l) q($A)
     let ⟨vA, vAeq⟩ ← evalTpId q($vΓ) q($A)
-    let awf ← checkTm q($vΓ) q($k) q($vA) q($a)
-    let bwf ← checkTm q($vΓ) q($k) q($vA) q($b)
+    let awf ← checkTm q($vΓ) q($l) q($vA) q($a)
+    let bwf ← checkTm q($vΓ) q($l) q($vA) q($b)
     return q(by as_aux_lemma =>
       introv vΓ
-      subst_vars
+      simp +zetaDelta only
       have := $vAeq vΓ ($Awf vΓ)
       apply WfTp.Id ($awf vΓ this) ($bwf vΓ this)
     )
@@ -214,7 +213,7 @@ partial def checkTm (vΓ : Q(TpEnv Lean.Name)) (l : Q(Nat))
   /- We could do something more bidirectional,
   but all terms synthesize (thanks to extensive annotations). -/
   let ⟨vU, tU⟩ ← synthTm q($vΓ) q($l) q($t)
-  let eq ← equateTp q(($vΓ).length) q($l) q($vU) q($vT)
+  let eq ← equateTp q(($vΓ).length) q($vU) q($vT)
   return q(by as_aux_lemma =>
     introv vΓ vT
     have ⟨_, vU, t⟩ := $tU vΓ
@@ -307,22 +306,21 @@ partial def synthTm (vΓ : Q(TpEnv Lean.Name)) (l : Q(Nat)) (t : Q(Expr Lean.Nam
       . autosubst
       . autosubst; apply EqTp.refl_tp A
     )⟩
-  | ~q(.app $k $k' $B $f $a) => do
-    let lk' ← equateNat q($l) q($k')
+  | ~q(.app $k $B $f $a) => do
     let ⟨vA, vApost⟩ ← synthTm q($vΓ) q($k) q($a)
-    let Bwf ← checkTp q(($vA, $k) :: $vΓ) q($k') q($B)
-    let fwf ← checkTm q($vΓ) q(max $k $k') q(.pi $k $k' $vA (.of_expr ($vΓ).toEnv $B)) q($f)
+    let Bwf ← checkTp q(($vA, $k) :: $vΓ) q($l) q($B)
+    let fwf ← checkTm q($vΓ) q(max $k $l) q(.pi $k $l $vA (.of_expr ($vΓ).toEnv $B)) q($f)
     let ⟨va, vaeq⟩ ← evalTmId q($vΓ) q($a)
     let ⟨vBa, vBaeq⟩ ← evalTp q($va :: ($vΓ).toEnv) q($B)
     return ⟨vBa, q(by as_aux_lemma =>
       introv vΓ
+      simp +zetaDelta only
       have ⟨_, vA, a⟩ := $vApost vΓ
       have B := $Bwf <| vΓ.snoc vA
       have f := $fwf vΓ <| ValEqTp.pi vA <|
         ClosEqTp.clos_tp vΓ.toEnv_wf (by convert EqTp.refl_tp a.wf_tp using 1; autosubst) B
       have va := $vaeq vΓ a
       have := vΓ.toEnv_wf.snoc va.wf_tm.wf_tp (by convert va using 1; autosubst)
-      subst_vars
       refine ⟨_, $vBaeq this B, ?_⟩
       convert WfTm.app f a using 1 <;> simp +zetaDelta only [autosubst]
     )⟩
@@ -392,33 +390,31 @@ partial def synthTm (vΓ : Q(TpEnv Lean.Name)) (l : Q(Nat)) (t : Q(Expr Lean.Nam
       simp +zetaDelta only [autosubst] at p ⊢
       apply WfTm.snd p
     )⟩
-  | ~q(.refl $k $a) => do
-    let leq ← equateNat q($l) q($k)
+  | ~q(.refl $a) => do
     let ⟨vA, vApost⟩ ← synthTm q($vΓ) q($l) q($a)
     let ⟨va, vapost⟩ ← evalTmId q($vΓ) q($a)
-    return ⟨q(.Id $k $vA $va $va), q(by as_aux_lemma =>
+    return ⟨q(.Id $vA $va $va), q(by as_aux_lemma =>
       introv vΓ
-      subst_vars
+      simp +zetaDelta only
       have ⟨_, vA, a⟩ := $vApost vΓ
       have va := $vapost vΓ a
       refine ⟨_, ValEqTp.Id vA va va, WfTm.refl a⟩
     )⟩
-  | ~q(.idRec $k $k' $a $M $r $b $h) => do
-    let leq ← equateNat q($l) q($k')
+  | ~q(.idRec $k $a $M $r $b $h) => do
     let ⟨vA, vApost⟩ ← synthTm q($vΓ) q($k) q($a)
     let ⟨va, vapost⟩ ← evalTmId q($vΓ) q($a)
     let Mwf ← checkTp
-      q((.Id $k $vA $va (.neut (.bvar ($vΓ).length) $vA), $k) :: ($vA, $k) :: $vΓ) q($k') q($M)
-    let ⟨vMa, vMapost⟩ ← evalTp q((.refl $k $va) :: $va :: ($vΓ).toEnv) q($M)
-    let rwf ← checkTm q($vΓ) q($k') q($vMa) q($r)
+      q((.Id $vA $va (.neut (.bvar ($vΓ).length) $vA), $k) :: ($vA, $k) :: $vΓ) q($l) q($M)
+    let ⟨vMa, vMapost⟩ ← evalTp q((.refl $va) :: $va :: ($vΓ).toEnv) q($M)
+    let rwf ← checkTm q($vΓ) q($l) q($vMa) q($r)
     let bwf ← checkTm q($vΓ) q($k) q($vA) q($b)
     let ⟨vb, vbpost⟩ ← evalTmId q($vΓ) q($b)
-    let hwf ← checkTm q($vΓ) q($k) q(.Id $k $vA $va $vb) q($h)
+    let hwf ← checkTm q($vΓ) q($k) q(.Id $vA $va $vb) q($h)
     let ⟨vh, vhpost⟩ ← evalTmId q($vΓ) q($h)
     let ⟨vMb, vMbpost⟩ ← evalTp q($vh :: $vb :: ($vΓ).toEnv) q($M)
     return ⟨q($vMb), q(by as_aux_lemma =>
       introv vΓ
-      subst_vars
+      simp +zetaDelta only
       have ⟨_, vA, a⟩ := $vApost vΓ
       have va := $vapost vΓ a
       have := ValEqTp.Id_bvar vA va

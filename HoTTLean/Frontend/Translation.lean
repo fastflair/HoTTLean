@@ -67,7 +67,7 @@ def mkSigma {u : Level} (χ : Q(Type u)) (l l' : Nat) : Q(Expr $χ) :=
       .code <|
         .sigma $l $l'
           (.el <| .bvar 1)
-          (.el <| .app $l ($l' + 1) (.univ $l') (.bvar 1) (.bvar 0)))
+          (.el <| .app $l (.univ $l') (.bvar 1) (.bvar 0)))
 
 /-- Make the SynthLean term
 `fun (A : Type l) (a b : A) : Type l => code (.Id l a b)`. -/
@@ -75,7 +75,7 @@ def mkId {u : Level} (χ : Q(Type u)) (l : Nat) : Q(Expr $χ) :=
   q(.lam ($l + 1) ($l + 1) (.univ $l) <|
     .lam $l ($l + 1) (.el <| .bvar 0) <|
       .lam $l ($l + 1) (.el <| .bvar 1) <|
-        .code <| .Id $l (.el <| .bvar 2) (.bvar 1) (.bvar 0))
+        .code <| .Id (.el <| .bvar 2) (.bvar 1) (.bvar 0))
 
 mutual
 /-- Completeness: if the argument is well-formed in Lean,
@@ -145,7 +145,7 @@ partial def translateAsTm (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)
       let name : Q(Lean.Name) := toExpr <|
         Lean.Name.anonymous.str s!"sorryAx{Nat.subDigitChar l}"
       return ⟨l,
-        q(.app $sl $l (.el <| .bvar 0)
+        q(.app $sl (.el <| .bvar 0)
           (.ax $name (.pi $sl $l (.univ $l) (.el <| .bvar 0)))
           (.code $A))⟩
     if e.isAppOfArity' ``Sigma.mk 4 then
@@ -176,7 +176,7 @@ partial def translateAsTm (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)
     if e.isAppOfArity' `Identity.refl 2 then
       let #[_, a] := e.getAppArgs | throwError "internal error (Id.refl)"
       let ⟨l, a⟩ ← translateAsTm a
-      return ⟨l, q(.refl $l $a)⟩
+      return ⟨l, q(.refl $a)⟩
     if e.isAppOfArity' `Identity.rec 6 then
       let #[_, a, M, r, b, h] := e.getAppArgs | throwError "internal error (Id.rec)"
       let ⟨l, a⟩ ← translateAsTm a
@@ -186,14 +186,14 @@ partial def translateAsTm (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)
       let ⟨_, r⟩ ← translateAsTm r
       let ⟨_, b⟩ ← translateAsTm b
       let ⟨_, h⟩ ← translateAsTm h
-      return ⟨l', q(.idRec $l $l' $a $M $r $b $h)⟩
+      return ⟨l', q(.idRec $l $a $M $r $b $h)⟩
     let fnTp ← inferType fn
     let ⟨_, fn⟩ ← translateAsTm fn
     let ⟨l, arg⟩ ← translateAsTm arg
     let ⟨l', B⟩ ← forallBoundedTelescope fnTp (some 1) fun xs B => do
       let #[x] := xs | throwError "internal error (app tm)"
       withBinder x <| translateAsTp B
-    return ⟨l', q(.app $l $l' $B $fn $arg)⟩
+    return ⟨l', q(.app $l $B $fn $arg)⟩
   | .const ``Sigma [l, l'] =>
     /- FIXME: To simplify the translation,
     we handle `Sigma` rather than fully applied `@Sigma α β`.

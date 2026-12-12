@@ -51,7 +51,7 @@ and hence it suffices to compare the value parts (in this case `p`). -/
 inductive Val where
   | pi (l l' : Nat) (A : Val) (B : Clos)
   | sigma (l l' : Nat) (A : Val) (B : Clos)
-  | Id (l : Nat) (A t u : Val)
+  | Id (A t u : Val)
   | univ (l : Nat)
   /-- Although `el` is an eliminator,
   as a neutral form it does not need to be annotated with a type
@@ -60,7 +60,7 @@ inductive Val where
   | el (a : Neut)
   | lam (l l' : Nat) (vA : Val) (b : Clos)
   | pair (l l' : Nat) (t u : Val)
-  | refl (l : Nat) (t : Val)
+  | refl (t : Val)
   | code (A : Val)
   /-- A neutral form at the given type. -/
   | neut (n : Neut) (A : Val)
@@ -73,10 +73,10 @@ inductive Neut where
   /-- A de Bruijn *level*. -/
   | bvar (i : Nat)
   /-- Application at the specified argument type. -/
-  | app (l l' : Nat) (A : Val) (f : Neut) (a : Val)
+  | app (l : Nat) (A : Val) (f : Neut) (a : Val)
   | fst (l l' : Nat) (p : Neut)
   | snd (l l' : Nat) (p : Neut)
-  | idRec (l l' : Nat) (A a : Val) (M : Clos) (r : Val) (h : Neut)
+  | idRec (l : Nat) (A a : Val) (M : Clos) (r : Val) (h : Neut)
   deriving Inhabited
 
 /-- Recall that given `Γ.A ⊢ b : B` and a substitution `Δ ⊢ env : Γ`,
@@ -114,7 +114,7 @@ inductive ValEqTp : Ctx χ → Nat → Val χ → Expr χ → Prop
     ValEqTp Γ l vA A →
     ValEqTm Γ l vt t A →
     ValEqTm Γ l vu u A →
-    ValEqTp Γ l (.Id l vA vt vu) (.Id l A t u)
+    ValEqTp Γ l (.Id vA vt vu) (.Id A t u)
   | univ {Γ l} :
     WfCtx E Γ →
     l < univMax →
@@ -141,7 +141,7 @@ inductive ValEqTm : Ctx χ → Nat → Val χ → Expr χ → Expr χ → Prop
     ValEqTm Γ (max l l') (.pair l l' vt vu) (.pair l l' B t u) (.sigma l l' A B)
   | refl {Γ A vt t l} :
     ValEqTm Γ l vt t A →
-    ValEqTm Γ l (.refl l vt) (.refl l t) (.Id l A t t)
+    ValEqTm Γ l (.refl vt) (.refl t) (.Id A t t)
   | code {Γ vA A l} :
     l < univMax →
     ValEqTp Γ l vA A →
@@ -170,7 +170,7 @@ inductive NeutEqTm : Ctx χ → Nat → Neut χ → Expr χ → Expr χ → Prop
     ValEqTp Γ l vA A →
     NeutEqTm Γ (max l l') vf f (.pi l l' A B) →
     ValEqTm Γ l va a A →
-    NeutEqTm Γ l' (.app l l' vA vf va) (.app l l' B f a) (B.subst a.toSb)
+    NeutEqTm Γ l' (.app l vA vf va) (.app l B f a) (B.subst a.toSb)
   | fst {Γ A B vp p l l'} :
     NeutEqTm Γ (max l l') vp p (.sigma l l' A B) →
     NeutEqTm Γ l (.fst l l' vp) (.fst l l' A B p) A
@@ -180,10 +180,10 @@ inductive NeutEqTm : Ctx χ → Nat → Neut χ → Expr χ → Expr χ → Prop
   | idRec {Γ vA A cM M va a vr r b nh h l l'} :
     ValEqTp Γ l vA A →
     ValEqTm Γ l va a A →
-    Clos₂EqTp Γ A l (.Id l (A.subst Expr.wk) (a.subst Expr.wk) (.bvar 0)) l l' cM M →
-    ValEqTm Γ l' vr r (M.subst (.snoc a.toSb <| .refl l a)) →
-    NeutEqTm Γ l nh h (.Id l A a b) →
-    NeutEqTm Γ l' (.idRec l l' vA va cM vr nh) (.idRec l l' a M r b h) (M.subst (.snoc b.toSb h))
+    Clos₂EqTp Γ A l (.Id (A.subst Expr.wk) (a.subst Expr.wk) (.bvar 0)) l l' cM M →
+    ValEqTm Γ l' vr r (M.subst (.snoc a.toSb <| .refl a)) →
+    NeutEqTm Γ l nh h (.Id A a b) →
+    NeutEqTm Γ l' (.idRec l vA va cM vr nh) (.idRec l a M r b h) (M.subst (.snoc b.toSb h))
   | conv_neut {Γ A A' vn n n' l} :
     NeutEqTm Γ l vn n A →
     E ∣ Γ ⊢[l] n ≡ n' : A →
@@ -685,8 +685,8 @@ theorem EnvEqSb.of_axioms_le {E E' : Axioms χ} (le : E ≤ E') {Δ Eᵥ σ Γ} 
 
 theorem ValEqTp.Id_bvar {Γ vA A va a l} : ValEqTp E Γ l vA A → ValEqTm E Γ l va a A →
     ValEqTp E ((A, l) :: Γ) l
-      (.Id l vA va (.neut (.bvar Γ.length) vA))
-      (.Id l (A.subst Expr.wk) (a.subst Expr.wk) (.bvar 0)) := by
+      (.Id vA va (.neut (.bvar Γ.length) vA))
+      (.Id (A.subst Expr.wk) (a.subst Expr.wk) (.bvar 0)) := by
   intro vA va
   have A := vA.wf_tp
   apply ValEqTp.Id (vA.wk A) (va.wk A)

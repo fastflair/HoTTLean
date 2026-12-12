@@ -32,14 +32,14 @@ theorem ValEqTp.inv_sigma {Γ C vA vB l k k'} : ValEqTp E Γ l (.sigma k k' vA v
   mutual_induction ValEqTp
   all_goals grind [WfTp.sigma, ClosEqTp.wf_tp]
 
-theorem ValEqTp.inv_Id {Γ C vA vt vu l k} : ValEqTp E Γ l (.Id k vA vt vu) C →
-    l = k ∧ ∃ A t u,
-      ValEqTp E Γ k vA A ∧ ValEqTm E Γ k vt t A ∧ ValEqTm E Γ k vu u A ∧
-      (E ∣ Γ ⊢[k] C ≡ .Id k A t u) := by
+theorem ValEqTp.inv_Id {Γ C vA vt vu l} : ValEqTp E Γ l (.Id vA vt vu) C →
+    ∃ A t u,
+      ValEqTp E Γ l vA A ∧ ValEqTm E Γ l vt t A ∧ ValEqTm E Γ l vu u A ∧
+      (E ∣ Γ ⊢[l] C ≡ .Id A t u) := by
   suffices ∀ {Γ l vC C}, ValEqTp E Γ l vC C →
-    ∀ {vA vt vu k}, vC = .Id k vA vt vu →
-    l = k ∧ ∃ A t u, ValEqTp E Γ k vA A ∧ ValEqTm E Γ k vt t A ∧ ValEqTm E Γ k vu u A ∧
-      (E ∣ Γ ⊢[k] C ≡ .Id k A t u) from
+    ∀ {vA vt vu}, vC = .Id vA vt vu →
+    ∃ A t u, ValEqTp E Γ l vA A ∧ ValEqTm E Γ l vt t A ∧ ValEqTm E Γ l vu u A ∧
+      (E ∣ Γ ⊢[l] C ≡ .Id A t u) from
   fun h => this h rfl
   mutual_induction ValEqTp
   case Id =>
@@ -103,11 +103,11 @@ theorem ValEqTm.inv_pair {Γ C vt vu p l₀ l l'} : ValEqTm E Γ l₀ (.pair l l
   case conv_nf => grind [EqTm.conv_eq]
   case pair => grind [WfTm.pair, ValEqTm.wf_tm, WfTp.sigma]
 
-theorem ValEqTm.inv_refl {Γ C vt r l₀ l} : ValEqTm E Γ l₀ (.refl l vt) r C →
-    l₀ = l ∧ ∃ A t, (ValEqTm E Γ l vt t A) ∧
-      (E ∣ Γ ⊢[l] r ≡ .refl l t : C) ∧ (E ∣ Γ ⊢[l] C ≡ .Id l A t t) := by
-  suffices ∀ {Γ l₀ vr r C}, ValEqTm E Γ l₀ vr r C → ∀ {vt l}, vr = .refl l vt → l₀ = l ∧ ∃ A t,
-      (ValEqTm E Γ l vt t A) ∧ (E ∣ Γ ⊢[l] r ≡ .refl l t : C) ∧ (E ∣ Γ ⊢[l] C ≡ .Id l A t t) from
+theorem ValEqTm.inv_refl {Γ C vt r l} : ValEqTm E Γ l (.refl vt) r C →
+    ∃ A t, (ValEqTm E Γ l vt t A) ∧
+      (E ∣ Γ ⊢[l] r ≡ .refl t : C) ∧ (E ∣ Γ ⊢[l] C ≡ .Id A t t) := by
+  suffices ∀ {Γ l vr r C}, ValEqTm E Γ l vr r C → ∀ {vt}, vr = .refl vt → ∃ A t,
+      (ValEqTm E Γ l vt t A) ∧ (E ∣ Γ ⊢[l] r ≡ .refl t : C) ∧ (E ∣ Γ ⊢[l] C ≡ .Id A t t) from
     fun h => this h rfl
   mutual_induction ValEqTm
   case refl =>
@@ -171,14 +171,14 @@ theorem NeutEqTm.inv_bvar {Γ A t i l} : NeutEqTm E Γ l (.bvar i) t A →
     exact ⟨_, lk, EqTm.refl_tm (WfTm.bvar (by omega) lk), EqTp.refl_tp (Γwf.lookup_wf lk)⟩
   case conv_neut => grind [EqTm.conv_eq]
 
-theorem NeutEqTm.inv_app {Γ vA C vf va t l₀ l l'} : NeutEqTm E Γ l₀ (.app l l' vA vf va) t C →
-    l₀ = l' ∧ ∃ A B f a,
+theorem NeutEqTm.inv_app {Γ vA C vf va t l l'} : NeutEqTm E Γ l' (.app l vA vf va) t C →
+    ∃ A B f a,
       ValEqTp E Γ l vA A ∧ NeutEqTm E Γ (max l l') vf f (.pi l l' A B) ∧ ValEqTm E Γ l va a A ∧
-      (E ∣ Γ ⊢[l'] t ≡ .app l l' B f a : C) ∧ (E ∣ Γ ⊢[l'] C ≡ B.subst a.toSb) := by
-  suffices ∀ {Γ l₀ vn n C}, NeutEqTm E Γ l₀ vn n C → ∀ {vA vf va l l'}, vn = .app l l' vA vf va →
-      l₀ = l' ∧ ∃ A B f a,
+      (E ∣ Γ ⊢[l'] t ≡ .app l B f a : C) ∧ (E ∣ Γ ⊢[l'] C ≡ B.subst a.toSb) := by
+  suffices ∀ {Γ l' vn n C}, NeutEqTm E Γ l' vn n C → ∀ {vA vf va l}, vn = .app l vA vf va →
+      ∃ A B f a,
         ValEqTp E Γ l vA A ∧ NeutEqTm E Γ (max l l') vf f (.pi l l' A B) ∧ ValEqTm E Γ l va a A ∧
-        (E ∣ Γ ⊢[l'] n ≡ .app l l' B f a : C) ∧ (E ∣ Γ ⊢[l'] C ≡ B.subst a.toSb) from
+        (E ∣ Γ ⊢[l'] n ≡ .app l B f a : C) ∧ (E ∣ Γ ⊢[l'] C ≡ B.subst a.toSb) from
     fun h => this h rfl
   mutual_induction NeutEqTm
   all_goals intros; try exact True.intro
@@ -215,24 +215,24 @@ theorem NeutEqTm.inv_snd {Γ C vp s l₀ l l'} : NeutEqTm E Γ l₀ (.snd l l' v
   case snd =>
     grind [WfTm.snd, NeutEqTm.wf_tm, WfTm.wf_tp, WfTp.inv_sigma, WfTp.wf_ctx, WfCtx.inv_snoc]
 
-theorem NeutEqTm.inv_idRec {Γ C vA cM va vr nh j l₀ l l'} :
-    NeutEqTm E Γ l₀ (.idRec l l' vA va cM vr nh) j C → l₀ = l' ∧ ∃ A M t r u h,
+theorem NeutEqTm.inv_idRec {Γ C vA cM va vr nh j l l'} :
+    NeutEqTm E Γ l' (.idRec l vA va cM vr nh) j C → ∃ A M t r u h,
       (ValEqTp E Γ l vA A) ∧
       (ValEqTm E Γ l va t A) ∧
-      (Clos₂EqTp E Γ A l (.Id l (A.subst Expr.wk) (t.subst Expr.wk) (.bvar 0)) l l' cM M) ∧
-      (ValEqTm E Γ l' vr r (M.subst (.snoc t.toSb <| .refl l t))) ∧
-      (NeutEqTm E Γ l nh h (.Id l A t u)) ∧
-      (E ∣ Γ ⊢[l'] j ≡ .idRec l l' t M r u h : C) ∧
+      (Clos₂EqTp E Γ A l (.Id (A.subst Expr.wk) (t.subst Expr.wk) (.bvar 0)) l l' cM M) ∧
+      (ValEqTm E Γ l' vr r (M.subst (.snoc t.toSb <| .refl t))) ∧
+      (NeutEqTm E Γ l nh h (.Id A t u)) ∧
+      (E ∣ Γ ⊢[l'] j ≡ .idRec l t M r u h : C) ∧
       (E ∣ Γ ⊢[l'] C ≡ M.subst (.snoc u.toSb h)) := by
   suffices
-    ∀ {Γ l₀ vj j C}, NeutEqTm E Γ l₀ vj j C → ∀ {vA cM va vr nh l l'},
-      vj = .idRec l l' vA va cM vr nh → l₀ = l' ∧ ∃ A M t r u h,
+    ∀ {Γ l' vj j C}, NeutEqTm E Γ l' vj j C → ∀ {vA cM va vr nh l},
+      vj = .idRec l vA va cM vr nh → ∃ A M t r u h,
         (ValEqTp E Γ l vA A) ∧
         (ValEqTm E Γ l va t A) ∧
-        (Clos₂EqTp E Γ A l (.Id l (A.subst Expr.wk) (t.subst Expr.wk) (.bvar 0)) l l' cM M) ∧
-        (ValEqTm E Γ l' vr r (M.subst (.snoc t.toSb <| .refl l t))) ∧
-        (NeutEqTm E Γ l nh h (.Id l A t u)) ∧
-        (E ∣ Γ ⊢[l'] j ≡ .idRec l l' t M r u h : C) ∧
+        (Clos₂EqTp E Γ A l (.Id (A.subst Expr.wk) (t.subst Expr.wk) (.bvar 0)) l l' cM M) ∧
+        (ValEqTm E Γ l' vr r (M.subst (.snoc t.toSb <| .refl t))) ∧
+        (NeutEqTm E Γ l nh h (.Id A t u)) ∧
+        (E ∣ Γ ⊢[l'] j ≡ .idRec l t M r u h : C) ∧
         (E ∣ Γ ⊢[l'] C ≡ M.subst (.snoc u.toSb h)) from
     fun h => this h rfl
   mutual_induction ValEqTm

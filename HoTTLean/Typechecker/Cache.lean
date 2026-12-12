@@ -8,8 +8,8 @@ structure Caches where
   checkTp : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq) Expr := {}
   checkTm : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq × ExprStructEq) Expr := {}
   synthTm : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq) (Expr × Expr) := {}
-  equateTp : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq × ExprStructEq) Expr := {}
-  equateTm : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq × ExprStructEq × ExprStructEq) Expr := {}
+  equateTp : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq) Expr := {}
+  equateTm : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq × ExprStructEq) Expr := {}
   equateNeutTm : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq) Expr := {}
   evalTp : Std.HashMap (ExprStructEq × ExprStructEq) (Expr × Expr) := {}
   evalTm : Std.HashMap (ExprStructEq × ExprStructEq) (Expr × Expr) := {}
