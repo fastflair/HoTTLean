@@ -1,6 +1,5 @@
 module
 
-public import HoTTLean.Syntax.Inversion
 public import HoTTLean.Model.Unstructured.Interpretation
 
 @[expose] public section

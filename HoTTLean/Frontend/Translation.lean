@@ -47,7 +47,7 @@ def withBinder {α : Type} (x : Lean.Expr) (k : TranslateM α) : TranslateM α :
 /-- Extract the level `u` in `Sort u`.
 It must be monomorphic, i.e., may not contain universe variables. -/
 def getSortLevel (l : Level) : Lean.MetaM Nat := do
-  match l.toNat with
+  match l.normalize.toNat with
   | .some (n+1) => return n
   | .some 0 => throwError "unsupported universe{indentExpr <| .sort l}"
   | .none => throwError "unsupported polymorphic universe level in{indentExpr <| .sort l}"

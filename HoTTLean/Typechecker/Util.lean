@@ -23,7 +23,7 @@ open Qq
 /-- Syntactic list length evaluator for concrete lists and `TpEnv.toEnv`. -/
 partial def evalListLengthFast (xs : Lean.Expr) : Option Nat :=
   match xs.getAppFn, xs.getAppArgs with
-  | .const ``List.nil _, _ => some 0
+  | .const ``List.nil _, #[_] => some 0
   | .const ``List.cons _, #[_, _, tail] => (· + 1) <$> evalListLengthFast tail
   | .const `SynthLean.TpEnv.toEnv _, #[_, vΓ] => evalListLengthFast vΓ
   | _, _ => none

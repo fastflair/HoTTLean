@@ -32,8 +32,10 @@ private partial def collectCheckedAxOrder (thyEnv : Environment) (origNm : Name)
             visitExpr axE
             modify fun (vis, ord) => (vis, ord.push c)
         else if ci.type.isAppOfArity' ``CheckedDef 2 then
-          let #[_, defE] := ci.type.getAppArgs | pure ()
-          visitExpr defE
+          if !(← get).1.contains c then
+            modify fun (vis, ord) => (vis.insert c, ord)
+            let #[_, defE] := ci.type.getAppArgs | pure ()
+            visitExpr defE
   let (_, (_, ord)) ← (show StateRefT (NameSet × Array Name) MetaM Unit from do
     for e in es do
       visitExpr e
@@ -76,28 +78,6 @@ def buildAxiomsEnv (axioms : Array Name) : MetaM ((E : Q(Axioms Name)) × Q(($E)
     Ewf := Ewf''
   return ⟨E, Ewf⟩
 
-/-- Find axioms used by the given constant in the given environment,
-and return them as an axiom environment.
-Assumes that all such axioms are present in the ambient environment
-as definitions of type `CheckedAx _` under the same name. -/
-def computeAxioms (thyEnv : Environment) (constNm : Name) : MetaM ((E : Q(Axioms Name)) × Q(($E).Wf)) := do
-  let axioms ← withEnv thyEnv <| collectAxioms constNm
-  -- The output includes `constNm` if it is itself an axiom.
-  let axioms := axioms.filter (· != constNm)
-  -- Order the axioms by '`a` uses `b`'.
-  let mut axiomAxioms : Std.HashMap Name (Array Name) := {}
-  for axNm in axioms do
-    let axioms ← withEnv thyEnv <| collectAxioms axNm
-    let axioms := axioms.filter (· != axNm)
-    axiomAxioms := axiomAxioms.insert axNm axioms
-  let mut axioms := axioms.qsort (fun a b => axiomAxioms[b]!.contains a)
-  -- HACK: replace `sorryAx` with our universe-monomorphic versions.
-  if let some i := axioms.findIdx? (· == ``sorryAx) then
-    axioms := axioms.set! i `sorryAx₀
-    for i in [1:univMax] do
-      axioms := axioms.push (Name.anonymous.str s!"sorryAx{Nat.subDigitChar i}")
-  buildAxiomsEnv axioms
-
 mutual
 
 /-- On-demand monomorphization of a universe-polymorphic SynthLean constant `nm.{lvls}`. -/
@@ -107,9 +87,14 @@ partial def resolvePolyConst (thyEnv : Environment) (nm : Name) (lvls : List Nat
   let lvlsL := lvls.map Level.ofNat
   withEnv extEnv do
     let ci ← withEnv thyEnv <| getConstInfo nm
+    if lvls.length != ci.levelParams.length then
+      throwError "universe level count mismatch for '{nm}': expected {ci.levelParams.length}, got {lvls.length}"
     match ci with
     | .defnInfo i =>
-      if !(← getEnv).contains monoNm then
+      if let some existing := (← getEnv).find? monoNm then
+        if !existing.type.isAppOfArity' ``CheckedDef 2 then
+          throwError "monomorphized name '{monoNm}' collides with existing non-CheckedDef declaration"
+      else
         let monoVal : DefinitionVal := { i with
           name := monoNm
           levelParams := []
@@ -120,7 +105,10 @@ partial def resolvePolyConst (thyEnv : Environment) (nm : Name) (lvls : List Nat
       let expr ← Meta.mkAppM ``CheckedDef.val #[.const monoNm []]
       return (← getEnv, expr)
     | .axiomInfo i =>
-      if !(← getEnv).contains monoNm then
+      if let some existing := (← getEnv).find? monoNm then
+        if !existing.type.isAppOfArity' ``CheckedAx 2 then
+          throwError "monomorphized name '{monoNm}' collides with existing non-CheckedAx declaration"
+      else
         let monoVal : AxiomVal := { i with
           name := monoNm
           levelParams := []

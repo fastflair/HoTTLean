@@ -1,5 +1,6 @@
 import HoTTLean.Frontend.Commands
 import HoTTLean.Model.Unstructured.Interpretation
+import HoTTLean.Model.Unstructured.InternalTheory
 import HoTTLean.Groupoids.UHom
 
 noncomputable section
@@ -64,3 +65,9 @@ example : I.interpTm Unit.wf_val = sUnit' := by
   simp only [Part.pure_eq_some, Part.get_some]
   conv => rhs; rw [← Category.id_comp sUnit']
   congr 1
+
+/-! ## Non-vacuity witness for `InternalTheory` on `GroupoidModel.uHomSeq` -/
+
+example : uHomSeq.thyInt.Wf := uHomSeq.thyInt_wf
+
+example : uHomSeq.interpSigInt.Wf uHomSeq.thyInt := uHomSeq.interpSigInt_wf
