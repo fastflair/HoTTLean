@@ -1358,6 +1358,108 @@ def snoc [DecidableEq χ] (I : Interpretation χ s) (c : χ) (l : Nat) (l_lt : l
     Interpretation χ s where
   ax d k _ := if h : c = d ∧ k = l then some (h.2 ▸ sc) else I.ax d k
 
+omit Iwf in
+/-- If `J` extends `I` on axioms, then `J` preserves every defined `ofType` and `ofTerm`. -/
+theorem ofType_ofTerm_of_ax_le {I J : Interpretation χ s}
+    (hle : ∀ c l (llen : l < s.length + 1) sc, I.ax c l llen = some sc → J.ax c l llen = some sc) :
+    (∀ (A : Expr χ) (Γ : s.CObj) (l : Nat) (llen : l < s.length + 1) sA,
+      sA ∈ I.ofType Γ l A llen → sA ∈ J.ofType Γ l A llen) ∧
+    (∀ (t : Expr χ) (Γ : s.CObj) (l : Nat) (llen : l < s.length + 1) st,
+      st ∈ I.ofTerm Γ l t llen → st ∈ J.ofTerm Γ l t llen) := by
+  suffices ∀ (e : Expr χ),
+      (∀ (Γ : s.CObj) (l : Nat) (llen : l < s.length + 1) sA,
+        sA ∈ I.ofType Γ l e llen → sA ∈ J.ofType Γ l e llen) ∧
+      (∀ (Γ : s.CObj) (l : Nat) (llen : l < s.length + 1) st,
+        st ∈ I.ofTerm Γ l e llen → st ∈ J.ofTerm Γ l e llen) from
+    ⟨fun A => (this A).1, fun t => (this t).2⟩
+  intro e
+  induction e with
+  | bvar i =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun _ _ _ _ h => h⟩
+  | ax c A ihA =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    rw [mem_ofTerm_ax] at h ⊢
+    rcases h with ⟨sc, hsc, rfl⟩
+    exact ⟨sc, hle c l llen sc hsc, rfl⟩
+  | pi i j A B ihA ihB =>
+    refine ⟨fun Γ l llen sA h => ?_, fun _ _ _ _ h => by simp [ofTerm] at h⟩
+    rw [mem_ofType_pi] at h ⊢
+    rcases h with ⟨rfl, A', hA', B', hB', heq⟩
+    exact ⟨rfl, A', ihA.1 _ _ _ _ hA', B', ihB.1 _ _ _ _ hB', heq⟩
+  | sigma i j A B ihA ihB =>
+    refine ⟨fun Γ l llen sA h => ?_, fun _ _ _ _ h => by simp [ofTerm] at h⟩
+    rw [mem_ofType_sigma] at h ⊢
+    rcases h with ⟨rfl, A', hA', B', hB', heq⟩
+    exact ⟨rfl, A', ihA.1 _ _ _ _ hA', B', ihB.1 _ _ _ _ hB', heq⟩
+  | Id A a b ihA iha ihb =>
+    refine ⟨fun Γ l llen sA h => ?_, fun _ _ _ _ h => by simp [ofTerm] at h⟩
+    rw [mem_ofType_Id] at h ⊢
+    rcases h with ⟨A', hA', a', ha', b', hb', h1, h2, rfl⟩
+    exact ⟨A', ihA.1 _ _ _ _ hA', a', iha.2 _ _ _ _ ha', b', ihb.2 _ _ _ _ hb', h1, h2, rfl⟩
+  | univ i =>
+    refine ⟨fun Γ l llen sA h => ?_, fun _ _ _ _ h => by simp [ofTerm] at h⟩
+    rw [mem_ofType_univ] at h ⊢; exact h
+  | el t iht =>
+    refine ⟨fun Γ l llen sA h => ?_, fun _ _ _ _ h => by simp [ofTerm] at h⟩
+    rw [mem_ofType_el] at h ⊢
+    rcases h with ⟨hl, A', hA', htp, rfl⟩
+    exact ⟨hl, A', iht.2 _ _ _ _ hA', htp, rfl⟩
+  | lam i j A b ihA ihb =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    rw [mem_ofTerm_lam] at h ⊢
+    rcases h with ⟨rfl, A', hA', b', hb', heq⟩
+    exact ⟨rfl, A', ihA.1 _ _ _ _ hA', b', ihb.2 _ _ _ _ hb', heq⟩
+  | app i B f a ihB ihf iha =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    rw [mem_ofTerm_app] at h ⊢
+    rcases h with ⟨ilen, f', hf', a', ha', A', eq, B', hB', hf_tp, rfl⟩
+    exact ⟨ilen, f', ihf.2 _ _ _ _ hf', a', iha.2 _ _ _ _ ha', A', eq, B', ihB.1 _ _ _ _ hB', hf_tp, rfl⟩
+  | pair i j B t u ihB iht ihu =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    rw [mem_ofTerm_pair] at h ⊢
+    rcases h with ⟨rfl, t', ht', A', eq, B', hB', u', hu', u_tp, heq⟩
+    exact ⟨rfl, t', iht.2 _ _ _ _ ht', A', eq, B', ihB.1 _ _ _ _ hB', u', ihu.2 _ _ _ _ hu', u_tp, heq⟩
+  | fst i j A B p ihA ihB ihp =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    rw [mem_ofTerm_fst] at h ⊢
+    rcases h with ⟨jlen, A', hA', B', hB', p', hp', p_tp, rfl⟩
+    exact ⟨jlen, A', ihA.1 _ _ _ _ hA', B', ihB.1 _ _ _ _ hB', p', ihp.2 _ _ _ _ hp', p_tp, rfl⟩
+  | snd i j A B p ihA ihB ihp =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    rw [mem_ofTerm_snd] at h ⊢
+    rcases h with ⟨ilen, A', hA', B', hB', p', hp', p_tp, rfl⟩
+    exact ⟨ilen, A', ihA.1 _ _ _ _ hA', B', ihB.1 _ _ _ _ hB', p', ihp.2 _ _ _ _ hp', p_tp, rfl⟩
+  | refl t iht =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    rw [mem_ofTerm_refl] at h ⊢
+    rcases h with ⟨t', ht', rfl⟩
+    exact ⟨t', iht.2 _ _ _ _ ht', rfl⟩
+  | idRec i t M r u h iht ihM ihr ihu ihh =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st hm => ?_⟩
+    rw [mem_ofTerm_idRec] at hm ⊢
+    rcases hm with ⟨ilen, t', ht', A', t_tp, I', I_eq, M', hM', r', hr', r_tp, u', hu', u_tp, h', hh', h_tp, rfl⟩
+    exact ⟨ilen, t', iht.2 _ _ _ _ ht', A', t_tp, I', I_eq, M', ihM.1 _ _ _ _ hM',
+      r', ihr.2 _ _ _ _ hr', r_tp, u', ihu.2 _ _ _ _ hu', u_tp, h', ihh.2 _ _ _ _ hh', h_tp, rfl⟩
+  | code A ihA =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    rw [mem_ofTerm_code] at h ⊢
+    rcases h with ⟨i, rfl, t', ht', heq⟩
+    exact ⟨i, rfl, t', ihA.1 _ _ _ _ ht', heq⟩
+
+omit Iwf in
+theorem ofType_of_ax_le {I J : Interpretation χ s}
+    (hle : ∀ c l (llen : l < s.length + 1) sc, I.ax c l llen = some sc → J.ax c l llen = some sc)
+    {Γ : s.CObj} {l : Nat} {A : Expr χ} {llen : l < s.length + 1} {sA}
+    (h : sA ∈ I.ofType Γ l A llen) : sA ∈ J.ofType Γ l A llen :=
+  (ofType_ofTerm_of_ax_le hle).1 A Γ l llen sA h
+
+omit Iwf in
+theorem ofTerm_of_ax_le {I J : Interpretation χ s}
+    (hle : ∀ c l (llen : l < s.length + 1) sc, I.ax c l llen = some sc → J.ax c l llen = some sc)
+    {Γ : s.CObj} {l : Nat} {t : Expr χ} {llen : l < s.length + 1} {st}
+    (h : st ∈ I.ofTerm Γ l t llen) : st ∈ J.ofTerm Γ l t llen :=
+  (ofType_ofTerm_of_ax_le hle).2 t Γ l llen st h
+
 end Interpretation
 end UnstructuredUniverse
 
