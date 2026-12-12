@@ -28,8 +28,6 @@ unitt def uniq_fn {A : Type} (f g : A → Unit) : Identity f g := by
 open SynthLean
 open CategoryTheory MonoidalCategory Model UnstructuredUniverse GroupoidModel
 
-theorem slen : univMax ≤ uHomSeq.length := by grind [uHomSeq, univMax]
-
 def Groupoid.asTy (G : Type 0) [Groupoid.{0,0} G] : (𝟙_ Ctx.{4}) ⟶ uHomSeq[0].Ty :=
   toCoreAsSmallEquiv.symm ((Functor.const _).obj (Grpd.of G))
 
@@ -48,7 +46,7 @@ def I : Interpretation Lean.Name uHomSeq where
     | ``Unit, 1, _ => some sUnit'
     | _, _, _ => none
 
-theorem I_wf : I.Wf slen Unit.snocAxioms where
+theorem I_wf : I.Wf Unit.snocAxioms where
   ax := by
     intro _ _ Ec
     unfold CheckedAx.snocAxioms Axioms.snoc at Ec
@@ -59,7 +57,7 @@ theorem I_wf : I.Wf slen Unit.snocAxioms where
     simp [I, Interpretation.ofType, UHomSeq.nilCObj]
     exact ⟨⟨rfl, trivial⟩, sUnit'_tp.symm⟩
 
-instance : Fact (I.Wf slen Unit.snocAxioms) := ⟨I_wf⟩
+instance : Fact (I.Wf Unit.snocAxioms) := ⟨I_wf⟩
 
 example : I.interpTm Unit.wf_val = sUnit' := by
   unfold Interpretation.interpTm Interpretation.ofTerm CheckedAx.val I Unit
