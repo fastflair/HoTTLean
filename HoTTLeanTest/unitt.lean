@@ -349,6 +349,9 @@ example : I_full.interpTm uniq_u.wf_val = sUniqU := by
 def sUniqFn : (𝟙_ Ctx.{4}) ⟶ uHomSeq[1].Tm :=
   I_full.interpTm uniq_fn.wf_val
 
+theorem sUniqFn_tp : sUniqFn ≫ uHomSeq[1].tp = I_full.interpTy uniq_fn.wf_tp :=
+  I_full.interpTm_tp uniq_fn.wf_val
+
 end FullGroupoidSemantics
 
 /-! ## Non-vacuity witness for `InternalTheory` on `GroupoidModel.uHomSeq` -/
