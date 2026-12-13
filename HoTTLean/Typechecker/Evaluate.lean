@@ -1061,18 +1061,23 @@ partial def evalApp (vf va : Q(Val $χ)) : TypecheckerM ((v : Q(Val $χ)) ×
       apply EqTm.symm_tm; apply eqt.trans_tm
       apply EqTm.symm_tm; gcongr
     )⟩
-  | ~q(.neut $n (.pi $k _ $vA $vB)) => do
-    let ⟨vBa, vBpost⟩ ← evalClosTp q($vB) q($va)
-    return ⟨q(.neut (.app $k $vA $n $va) $vBa), q(by as_aux_lemma =>
-      introv vf va
-      have ⟨P, n⟩ := vf.inv_neut
-      have ⟨_, _, _, vA, vB, eq⟩ := P.inv_pi
-      have ⟨_, _, _, Aeq, Beq⟩ := eq.inv_pi
-      subst_vars
-      have := $vBpost vB (va.conv_tp Aeq) |>.conv_tp (Beq.subst <| WfSb.toSb va.wf_tm).symm_tp
-      apply ValEqTm.neut_tm this
-      apply NeutEqTm.app (vA.conv_tp Aeq.symm_tp) n va
-    )⟩
+  | ~q(.neut $n $vTy) => do
+    let vTy' : Q(Val $χ) ← whnfVal q($vTy)
+    have _ : $vTy' =Q $vTy := .unsafeIntro
+    match vTy' with
+    | ~q(.pi $k _ $vA $vB) =>
+      let ⟨vBa, vBpost⟩ ← evalClosTp q($vB) q($va)
+      return ⟨q(.neut (.app $k $vA $n $va) $vBa), q(by as_aux_lemma =>
+        introv vf va
+        have ⟨P, n⟩ := vf.inv_neut
+        have ⟨_, _, _, vA, vB, eq⟩ := P.inv_pi
+        have ⟨_, _, _, Aeq, Beq⟩ := eq.inv_pi
+        subst_vars
+        have := $vBpost vB (va.conv_tp Aeq) |>.conv_tp (Beq.subst <| WfSb.toSb va.wf_tm).symm_tp
+        apply ValEqTm.neut_tm this
+        apply NeutEqTm.app (vA.conv_tp Aeq.symm_tp) n va
+      )⟩
+    | _ => throwError "expected a normal form at type Π, got{Lean.indentExpr vf}"
   | vf => throwError "expected a normal form at type Π, got{Lean.indentExpr vf}"
 
 partial def evalFst (vp : Q(Val $χ)) : TypecheckerM ((v : Q(Val $χ)) ×
@@ -1099,14 +1104,19 @@ partial def evalFst (vp : Q(Val $χ)) : TypecheckerM ((v : Q(Val $χ)) ×
         gcongr <;> assumption
       apply v.conv_nf (this.conv_eq Aeq) Aeq.symm_tp
     )⟩
-  | ~q(.neut $n (.sigma $k $k' $vA $vB)) =>
-    return ⟨q(.neut (.fst $k $k' $n) $vA), q(by as_aux_lemma =>
-      introv vp
-      have ⟨S, p⟩ := vp.inv_neut
-      have ⟨_, _, _, vA, vB, eq⟩ := S.inv_sigma
-      obtain ⟨_, rfl, rfl, Aeq, _⟩ := eq.inv_sigma
-      apply ValEqTm.neut_tm (vA.conv_tp Aeq.symm_tp) (NeutEqTm.fst p)
-    )⟩
+  | ~q(.neut $n $vTy) => do
+    let vTy' : Q(Val $χ) ← whnfVal q($vTy)
+    have _ : $vTy' =Q $vTy := .unsafeIntro
+    match vTy' with
+    | ~q(.sigma $k $k' $vA $vB) =>
+      return ⟨q(.neut (.fst $k $k' $n) $vA), q(by as_aux_lemma =>
+        introv vp
+        have ⟨S, p⟩ := vp.inv_neut
+        have ⟨_, _, _, vA, vB, eq⟩ := S.inv_sigma
+        obtain ⟨_, rfl, rfl, Aeq, _⟩ := eq.inv_sigma
+        apply ValEqTm.neut_tm (vA.conv_tp Aeq.symm_tp) (NeutEqTm.fst p)
+      )⟩
+    | _ => throwError "expected a normal form at type Σ, got{Lean.indentExpr vp}"
   | vp => throwError "expected a normal form at type Σ, got{Lean.indentExpr vp}"
 
 partial def evalSnd (vp : Q(Val $χ)) : TypecheckerM ((v : Q(Val $χ)) ×
@@ -1139,20 +1149,25 @@ partial def evalSnd (vp : Q(Val $χ)) : TypecheckerM ((v : Q(Val $χ)) ×
       apply eqt.trans_tm
       apply EqTm.symm_tm; gcongr <;> assumption
     )⟩
-  | ~q(.neut $n (.sigma $k $k' $vA $vB)) => do
-    let ⟨vf, vfpost⟩ ← evalFst q($vp)
-    let ⟨vBfst, vBpost⟩ ← evalClosTp q($vB) q($vf)
-    return ⟨q(.neut (.snd $k $k' $n) $vBfst), q(by as_aux_lemma =>
-      introv vp
-      have ⟨S, p⟩ := vp.inv_neut
-      have ⟨_, _, _, vA, vB, eq⟩ := S.inv_sigma
-      have ⟨_, _, _, Aeq, Beq⟩ := eq.inv_sigma
-      subst_vars
-      apply ValEqTm.neut_tm
-      . have vf := $vfpost vp
-        exact $vBpost vB (vf.conv_tp Aeq) |>.conv_tp (Beq.subst <| WfSb.toSb vf.wf_tm).symm_tp
-      . apply NeutEqTm.snd p
-    )⟩
+  | ~q(.neut $n $vTy) => do
+    let vTy' : Q(Val $χ) ← whnfVal q($vTy)
+    have _ : $vTy' =Q $vTy := .unsafeIntro
+    match vTy' with
+    | ~q(.sigma $k $k' $vA $vB) =>
+      let ⟨vf, vfpost⟩ ← evalFst q($vp)
+      let ⟨vBfst, vBpost⟩ ← evalClosTp q($vB) q($vf)
+      return ⟨q(.neut (.snd $k $k' $n) $vBfst), q(by as_aux_lemma =>
+        introv vp
+        have ⟨S, p⟩ := vp.inv_neut
+        have ⟨_, _, _, vA, vB, eq⟩ := S.inv_sigma
+        have ⟨_, _, _, Aeq, Beq⟩ := eq.inv_sigma
+        subst_vars
+        apply ValEqTm.neut_tm
+        . have vf := $vfpost vp
+          exact $vBpost vB (vf.conv_tp Aeq) |>.conv_tp (Beq.subst <| WfSb.toSb vf.wf_tm).symm_tp
+        . apply NeutEqTm.snd p
+      )⟩
+    | _ => throwError "expected a normal form at type Σ, got{Lean.indentExpr vp}"
   | vp => throwError "expected a normal form at type Σ, got{Lean.indentExpr vp}"
 
 partial def evalIdRec (l : Q(Nat)) (cM : Q(Clos $χ)) (vr vh : Q(Val $χ)) :
@@ -1185,20 +1200,25 @@ partial def evalIdRec (l : Q(Nat)) (cM : Q(Clos $χ)) (vr vh : Q(Val $χ)) :
         apply EqTm.trans_tm _ <| eqt.symm_tm.conv_eq _ <;> gcongr
       . apply M.subst_eq <| EqSb.snoc (EqSb.toSb tu) (.Id_bvar t) (autosubst% ?eq)
     )⟩
-  | ~q(.neut $nh (.Id $vA $va $vb)) => do
-    let ⟨vT, vTpost⟩ ← evalClos₂Tp q($cM) q($vb) q($vh)
-    return ⟨q(.neut (.idRec $l $vA $va $cM $vr $nh) $vT), q(by as_aux_lemma =>
-      introv cM vr vh
-      have ⟨vId, nh⟩ := vh.inv_neut
-      have ⟨_, _, _, vA, va, vb, eq⟩ := vId.inv_Id
-      have ⟨_, teq, ueq⟩ := eq.inv_Id
-      subst_vars
-      have wA := vb.wf_tm.uniq_tp ueq.wf_right
-      replace vb := vb.conv_nf (ueq.symm_tm.conv_eq wA.symm_tp) wA
-      have := $vTpost cM vb (autosubst% vh)
-      apply ValEqTm.neut_tm this
-      apply NeutEqTm.idRec (vA.conv_tp wA) (va.conv_tp wA |>.conv_tm teq.symm_tm) cM vr nh
-    )⟩
+  | ~q(.neut $nh $vTy) => do
+    let vTy' : Q(Val $χ) ← whnfVal q($vTy)
+    have _ : $vTy' =Q $vTy := .unsafeIntro
+    match vTy' with
+    | ~q(.Id $vA $va $vb) =>
+      let ⟨vT, vTpost⟩ ← evalClos₂Tp q($cM) q($vb) q($vh)
+      return ⟨q(.neut (.idRec $l $vA $va $cM $vr $nh) $vT), q(by as_aux_lemma =>
+        introv cM vr vh
+        have ⟨vId, nh⟩ := vh.inv_neut
+        have ⟨_, _, _, vA, va, vb, eq⟩ := vId.inv_Id
+        have ⟨_, teq, ueq⟩ := eq.inv_Id
+        subst_vars
+        have wA := vb.wf_tm.uniq_tp ueq.wf_right
+        replace vb := vb.conv_nf (ueq.symm_tm.conv_eq wA.symm_tp) wA
+        have := $vTpost cM vb (autosubst% vh)
+        apply ValEqTm.neut_tm this
+        apply NeutEqTm.idRec (vA.conv_tp wA) (va.conv_tp wA |>.conv_tm teq.symm_tm) cM vr nh
+      )⟩
+    | _ => throwError "expected a normal form at type Id, got{Lean.indentExpr vh}"
   | vh => throwError "expected a normal form at type Id, got{Lean.indentExpr vh}"
 
 partial def evalEmptyRec (cM : Q(Clos $χ)) (ve : Q(Val $χ)) :

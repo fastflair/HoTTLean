@@ -15,6 +15,11 @@ import HoTTLean.Groupoids.SetModelNatType
 import HoTTLean.Groupoids.SetModelWitnesses
 import HoTTLean.Groupoids.SetModelUnivalence
 import HoTTLean.Groupoids.SetModelUnivalenceBridge
+import HoTTLean.Groupoids.Circle
+import HoTTLean.Groupoids.CircleInd
+import HoTTLean.Groupoids.CircleWitnesses
+import HoTTLean.Groupoids.CircleBridge
+import HoTTLean.Groupoids.CircleBridgeElim
 import HoTTLean.Model.Unstructured.Interpretation
 import HoTTLean.Model.Unstructured.InternalTheory
 import HoTTLean.Frontend.Commands
