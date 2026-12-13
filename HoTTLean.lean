@@ -6,6 +6,9 @@ import HoTTLean.Groupoids.Funext
 import HoTTLean.Groupoids.FunextEquiv
 import HoTTLean.Groupoids.FunextEquivWitness
 import HoTTLean.Groupoids.FunextEquivBridge
+import HoTTLean.Groupoids.SetUnivalenceRefutation
+import HoTTLean.Groupoids.SetModel
+import HoTTLean.Groupoids.SetModelWitnesses
 import HoTTLean.Model.Unstructured.Interpretation
 import HoTTLean.Model.Unstructured.InternalTheory
 import HoTTLean.Frontend.Commands

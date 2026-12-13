@@ -1,6 +1,7 @@
 import HoTTLean.Frontend.Commands
 import HoTTLean.Groupoids.Truncated
 import HoTTLean.Groupoids.FunextEquivBridge
+import HoTTLean.Groupoids.SetUnivalenceRefutation
 
 noncomputable section
 
@@ -75,6 +76,12 @@ hott0
 hott0
   /-- Every type in `Type` is a 1-groupoid. -/
   axiom isGrpd₀_all (A : Type) : isGrpd₀ A
+
+hott0
+  /-- Inverse direction of `setUv₀₀`: equivalence of sets yields identity in `Type`. -/
+  def setUv₀₀_inv {A B : Type} (A_set : isSet₀ A) (B_set : isSet₀ B) :
+      (Σ (f : A → B), isEquiv₀₀ f) → Identity A B :=
+    (setUv₀₀ A_set B_set).1
 
 /-! ## Groupoid Model Semantics of `isGrpd₀_all` and `funext₀₀` -/
 
@@ -358,5 +365,74 @@ example : hott₀Interp.interpTm funext₀₀.wf_val = funext₀₀_witness := b
   simp only [Part.pure_eq_some, Part.get_some]
   conv => rhs; rw [← Category.id_comp funext₀₀_witness]
   congr 1
+
+/-! ### Refutation of `HoTT0.setUv₀₀` in `GroupoidModel.uHomSeq` -/
+
+open Lean Elab Term Qq SynthLean in
+local elab "prove_setUv₀₀_inv_tp_eq" : term => do
+  let v1 : Q(Val Lean.Name) ← Meta.whnf q(HoTT0.setUv₀₀_inv.nfTp)
+  let e2orig : Q(Expr Lean.Name) := q(GroupoidModel.SetUvRefute.setUvInvExpr Lean.Name)
+  let e2nf : Q(Expr Lean.Name) ← Meta.withTransparency .all <| Meta.reduce e2orig
+  let wf2 ← (checkTp (E := q(HoTT0.setUv₀₀.snocAxioms))
+    q(HoTT0.setUv₀₀.wf_snocAxioms (Axioms.empty_wf Lean.Name))
+    q([]) q(1) e2nf).run' {}
+  let ⟨v2, t2⟩ ← (evalTp q([]) e2nf).run' {}
+  let eq ← (equateTp q(0) v1 v2).run' {}
+  let t1 : Q(ValEqTp HoTT0.setUv₀₀.snocAxioms [] 1 $v1 HoTT0.setUv₀₀_inv.tp) :=
+    (q(HoTT0.setUv₀₀_inv.wf_nfTp) : Lean.Expr)
+  let t2' : Q(ValEqTp HoTT0.setUv₀₀.snocAxioms [] 1 $v2 (Expr.subst Expr.bvar $e2nf)) :=
+    q($t2 (E := HoTT0.setUv₀₀.snocAxioms) (Γ := []) (l := 1)
+      (EnvEqSb.nil (σ := Expr.bvar) WfCtx.nil) ($wf2 TpEnvEqCtx.nil))
+  let res : Q(HoTT0.setUv₀₀.snocAxioms ∣ [] ⊢[1] HoTT0.setUv₀₀_inv.tp ≡ Expr.subst Expr.bvar $e2nf) :=
+    q($eq (E := HoTT0.setUv₀₀.snocAxioms) (Γ := []) (l := 1)
+      (T := HoTT0.setUv₀₀_inv.tp) (U := Expr.subst Expr.bvar $e2nf) rfl $t1 $t2')
+  let res' : Q(HoTT0.setUv₀₀.snocAxioms ∣ [] ⊢[1] HoTT0.setUv₀₀_inv.tp ≡ $e2nf) :=
+    q(Eq.mp (congrArg (fun U => HoTT0.setUv₀₀.snocAxioms ∣ [] ⊢[1] HoTT0.setUv₀₀_inv.tp ≡ U)
+      (congrFun (SynthLean.Expr.subst_bvar Lean.Name) $e2nf)) $res)
+  let goal : Q(Prop) := q(HoTT0.setUv₀₀.snocAxioms ∣ [] ⊢[1] HoTT0.setUv₀₀_inv.tp ≡ $e2orig)
+  return mkApp2 (mkConst ``id [Level.zero]) goal res'
+
+/-- Definitional equality between `HoTT0.setUv₀₀_inv.tp` and `SetUvRefute.setUvInvExpr`,
+kernel-checked via `equateTp`. -/
+theorem setUv₀₀_inv_tp_eq_nf :
+    setUv₀₀.snocAxioms ∣ [] ⊢[1] setUv₀₀_inv.tp ≡ SetUvRefute.setUvInvExpr Lean.Name :=
+  prove_setUv₀₀_inv_tp_eq
+
+/-- `HoTT0.setUv₀₀` has no semantic witness in `GroupoidModel.uHomSeq`:
+`Discrete Unit` and `Codiscrete Bool` are both thin (`isSet₀`) and homotopy equivalent
+(`Equiv₀₀`), yet they are not isomorphic in `Core (AsSmall Grpd.{0,0})`. -/
+theorem not_exists_setUv₀₀_witness :
+    ¬ ∃ w : 𝟭_ Ctx.{4} ⟶ uHomSeq[1].Tm,
+      w ≫ uHomSeq[1].tp = emptyInterp.interpTy setUv₀₀.wf_tp := by
+  rintro ⟨w, hw⟩
+  let I : Interpretation Lean.Name uHomSeq :=
+    { ax := fun
+        | ``setUv₀₀, 1, _ => some w
+        | _, _, _ => none }
+  have hI : I.Wf setUv₀₀.snocAxioms := by
+    refine ⟨fun c Al hEq => ?_⟩
+    unfold CheckedAx.snocAxioms Axioms.snoc at hEq
+    split_ifs at hEq with hc
+    · subst hc
+      obtain ⟨⟨T, l⟩, hcl⟩ := Al
+      cases hEq
+      refine ⟨w, rfl, emptyInterp.interpTy setUv₀₀.wf_tp, ?_, hw⟩
+      exact emptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
+        (emptyInterp.interpTy_mem setUv₀₀.wf_tp)
+    · cases hEq
+  have : Fact (I.Wf setUv₀₀.snocAxioms) := ⟨hI⟩
+  have : Fact (I.Wf ((Axioms.empty Lean.Name).snoc setUv₀₀.l setUv₀₀.name setUv₀₀.tp
+      setUv₀₀.wf_tp.le_univMax setUv₀₀.wf_tp.isClosed)) := ⟨hI⟩
+  let t : 𝟭_ Ctx.{4} ⟶ uHomSeq[1].Tm := I.interpTm setUv₀₀_inv.wf_val
+  have ht_tp : t ≫ uHomSeq[1].tp = SetUvRefute.SetUvInvT₀ := by
+    have h0 : t ≫ uHomSeq[1].tp = I.interpTy setUv₀₀_inv.wf_tp :=
+      I.interpTm_tp setUv₀₀_inv.wf_val
+    have h1 : I.interpTy setUv₀₀_inv.wf_tp = I.interpTy setUv₀₀_inv_tp_eq_nf.wf_right :=
+      I.interpTy_eq setUv₀₀_inv_tp_eq_nf
+    have h2 : I.interpTy setUv₀₀_inv_tp_eq_nf.wf_right = SetUvRefute.SetUvInvT₀ :=
+      Part.mem_unique (I.interpTy_mem setUv₀₀_inv_tp_eq_nf.wf_right)
+        (SetUvRefute.SetUvInvT₀_mem_ofType I)
+    exact h0.trans (h1.trans h2)
+  exact SetUvRefute.no_setUvInv_witness ⟨t, ht_tp⟩
 
 end GroupoidSemantics
