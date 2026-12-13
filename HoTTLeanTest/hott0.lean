@@ -1,5 +1,6 @@
 import HoTTLean.Frontend.Commands
 import HoTTLean.Groupoids.Truncated
+import HoTTLean.Groupoids.FunextEquivBridge
 
 noncomputable section
 
@@ -75,7 +76,7 @@ hott0
   /-- Every type in `Type` is a 1-groupoid. -/
   axiom isGrpd₀_all (A : Type) : isGrpd₀ A
 
-/-! ## Groupoid Model Semantics of `isGrpd₀_all` -/
+/-! ## Groupoid Model Semantics of `isGrpd₀_all` and `funext₀₀` -/
 
 section GroupoidSemantics
 
@@ -96,14 +97,108 @@ local elab "prove_isGrpd₀_all_tp_eq" : term => do
       (T := HoTT0.isGrpd₀_all.tp) (U := Expr.subst Expr.bvar $e2nf) rfl $t1 $t2')
   return q(congrFun (SynthLean.Expr.subst_bvar Lean.Name) $e2nf ▸ $res)
 
+open Lean Elab Term Qq SynthLean in
+local elab "prove_happly_tp_eq" : term => do
+  let v1 : Q(Val Lean.Name) ← Meta.whnf q(HoTT0.happly.nfTp)
+  let e2orig : Q(Expr Lean.Name) := q(GroupoidModel.FunextEquivBridge.happlyT₀Expr Lean.Name)
+  let e2nf : Q(Expr Lean.Name) ← Meta.withTransparency .all <| Meta.reduce e2orig
+  let wf2 ← (checkTp (E := q(Axioms.empty Lean.Name)) q(Axioms.empty_wf Lean.Name) q([]) q(1) e2nf).run' {}
+  let ⟨v2, t2⟩ ← (evalTp q([]) e2nf).run' {}
+  let eq ← (equateTp q(0) v1 v2).run' {}
+  let t1 : Q(ValEqTp (Axioms.empty Lean.Name) [] 1 $v1 HoTT0.happly.tp) :=
+    (q(HoTT0.happly.wf_nfTp) : Lean.Expr)
+  let t2' : Q(ValEqTp (Axioms.empty Lean.Name) [] 1 $v2 (Expr.subst Expr.bvar $e2nf)) :=
+    q($t2 (E := Axioms.empty Lean.Name) (Γ := []) (l := 1)
+      (EnvEqSb.nil (σ := Expr.bvar) WfCtx.nil) ($wf2 TpEnvEqCtx.nil))
+  let res : Q(Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.happly.tp ≡ Expr.subst Expr.bvar $e2nf) :=
+    q($eq (E := Axioms.empty Lean.Name) (Γ := []) (l := 1)
+      (T := HoTT0.happly.tp) (U := Expr.subst Expr.bvar $e2nf) rfl $t1 $t2')
+  let res' : Q(Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.happly.tp ≡ $e2nf) :=
+    q(Eq.mp (congrArg (fun U => Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.happly.tp ≡ U)
+      (congrFun (SynthLean.Expr.subst_bvar Lean.Name) $e2nf)) $res)
+  let goal : Q(Prop) := q(Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.happly.tp ≡ $e2orig)
+  return mkApp2 (mkConst ``id [Level.zero]) goal res'
+
+open Lean Elab Term Qq SynthLean in
+local elab "prove_happly_refl_eq" : term => do
+  let eTorig : Q(Expr Lean.Name) := q(GroupoidModel.FunextEquivBridge.H₃ClosedExpr Lean.Name)
+  let et1orig : Q(Expr Lean.Name) := q(GroupoidModel.FunextEquivBridge.happlyReflClosedExpr HoTT0.happly.val)
+  let et2orig : Q(Expr Lean.Name) := q(GroupoidModel.FunextEquivBridge.rflUf₃ClosedExpr Lean.Name)
+  let eT : Q(Expr Lean.Name) ← Meta.withTransparency .all <| Meta.reduce eTorig
+  let et1 : Q(Expr Lean.Name) ← Meta.withTransparency .all <| Meta.reduce et1orig
+  let et2 : Q(Expr Lean.Name) ← Meta.withTransparency .all <| Meta.reduce et2orig
+  let wfT ← (checkTp (E := q(Axioms.empty Lean.Name)) q(Axioms.empty_wf Lean.Name) q([]) q(1) eT).run' {}
+  let ⟨vT, pfT⟩ ← (evalTp q([]) eT).run' {}
+  let hvT' : Q(ValEqTp (Axioms.empty Lean.Name) [] 1 $vT (Expr.subst Expr.bvar $eT)) :=
+    q($pfT (E := Axioms.empty Lean.Name) (Γ := []) (l := 1)
+      (EnvEqSb.nil (σ := Expr.bvar) WfCtx.nil) ($wfT TpEnvEqCtx.nil))
+  let hvT : Q(ValEqTp (Axioms.empty Lean.Name) [] 1 $vT $eT) :=
+    q(Eq.mp (congrArg (ValEqTp (Axioms.empty Lean.Name) [] 1 $vT)
+      (congrFun (SynthLean.Expr.subst_bvar Lean.Name) $eT)) $hvT')
+  let wft1 ← (checkTm (E := q(Axioms.empty Lean.Name)) q(Axioms.empty_wf Lean.Name) q([]) q(1) vT et1).run' {}
+  let wft2 ← (checkTm (E := q(Axioms.empty Lean.Name)) q(Axioms.empty_wf Lean.Name) q([]) q(1) vT et2).run' {}
+  let ⟨vt1, pft1⟩ ← (evalTmId q([]) et1).run' {}
+  let ⟨vt2, pft2⟩ ← (evalTmId q([]) et2).run' {}
+  let eq ← (equateTm q(0) vT vt1 vt2).run' {}
+  let res : Q(SynthLean.EqTm (Axioms.empty Lean.Name) [] 1 $eT $et1 $et2) :=
+    q($eq (E := Axioms.empty Lean.Name) (Γ := []) (l := 1) (T := $eT) (t := $et1) (u := $et2) rfl
+      $hvT ($pft1 TpEnvEqCtx.nil ($wft1 TpEnvEqCtx.nil $hvT))
+      ($pft2 TpEnvEqCtx.nil ($wft2 TpEnvEqCtx.nil $hvT)))
+  let goal : Q(Prop) := q(SynthLean.EqTm (Axioms.empty Lean.Name) [] 1 $eTorig $et1orig $et2orig)
+  return mkApp2 (mkConst ``id [Level.zero]) goal res
+
+open Lean Elab Term Qq SynthLean in
+local elab "prove_funext₀₀_tp_eq" : term => do
+  let v1 : Q(Val Lean.Name) ← Meta.whnf q(HoTT0.funext₀₀.nfTp)
+  let e2orig : Q(Expr Lean.Name) :=
+    q(GroupoidModel.FunextEquivBridge.funext₀₀Expr
+      (GroupoidModel.FunextEquivBridge.happlyApp4Expr HoTT0.happly.val))
+  let e2nf : Q(Expr Lean.Name) ← Meta.withTransparency .all <| Meta.reduce e2orig
+  let wf2 ← (checkTp (E := q(Axioms.empty Lean.Name)) q(Axioms.empty_wf Lean.Name) q([]) q(1) e2nf).run' {}
+  let ⟨v2, t2⟩ ← (evalTp q([]) e2nf).run' {}
+  let eq ← (equateTp q(0) v1 v2).run' {}
+  let t1 : Q(ValEqTp (Axioms.empty Lean.Name) [] 1 $v1 HoTT0.funext₀₀.tp) :=
+    (q(HoTT0.funext₀₀.wf_nfTp) : Lean.Expr)
+  let t2' : Q(ValEqTp (Axioms.empty Lean.Name) [] 1 $v2 (Expr.subst Expr.bvar $e2nf)) :=
+    q($t2 (E := Axioms.empty Lean.Name) (Γ := []) (l := 1)
+      (EnvEqSb.nil (σ := Expr.bvar) WfCtx.nil) ($wf2 TpEnvEqCtx.nil))
+  let res : Q(Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.funext₀₀.tp ≡ Expr.subst Expr.bvar $e2nf) :=
+    q($eq (E := Axioms.empty Lean.Name) (Γ := []) (l := 1)
+      (T := HoTT0.funext₀₀.tp) (U := Expr.subst Expr.bvar $e2nf) rfl $t1 $t2')
+  let res' : Q(Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.funext₀₀.tp ≡ $e2nf) :=
+    q(Eq.mp (congrArg (fun U => Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.funext₀₀.tp ≡ U)
+      (congrFun (SynthLean.Expr.subst_bvar Lean.Name) $e2nf)) $res)
+  let goal : Q(Prop) := q(Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.funext₀₀.tp ≡ $e2orig)
+  return mkApp2 (mkConst ``id [Level.zero]) goal res'
+
 open SynthLean CategoryTheory MonoidalCategory ChosenTerminal
-open Model UnstructuredUniverse Interpretation GroupoidModel
+open Model UnstructuredUniverse Interpretation GroupoidModel FunextEquivBridge
 
 /-- Definitional equality between `HoTT0.isGrpd₀_all.tp` and its unfolded normal form
 `GroupoidModel.isGrpd₀AllExpr`, kernel-checked via `equateTp`. -/
 theorem isGrpd₀_all_tp_eq_nf :
     Axioms.empty Lean.Name ∣ [] ⊢[1] isGrpd₀_all.tp ≡ isGrpd₀AllExpr Lean.Name :=
   prove_isGrpd₀_all_tp_eq
+
+/-- Definitional equality between `HoTT0.happly.tp` and `FunextEquivBridge.happlyT₀Expr`,
+kernel-checked via `equateTp`. -/
+theorem happly_tp_eq_nf :
+    Axioms.empty Lean.Name ∣ [] ⊢[1] happly.tp ≡ happlyT₀Expr Lean.Name :=
+  prove_happly_tp_eq
+
+/-- Definitional equality `fun A B f => happly A B f f (refl f) ≡ fun A B f a => refl (f a)`,
+kernel-checked via `equateTm`. -/
+theorem happly_refl_eq_nf :
+    Axioms.empty Lean.Name ∣ [] ⊢[1]
+      happlyReflClosedExpr happly.val ≡ rflUf₃ClosedExpr Lean.Name : H₃ClosedExpr Lean.Name :=
+  prove_happly_refl_eq
+
+/-- Definitional equality between `HoTT0.funext₀₀.tp` and its unfolded normal form
+`FunextEquivBridge.funext₀₀Expr (happlyApp4Expr happly.val)`, kernel-checked via `equateTp`. -/
+theorem funext₀₀_tp_eq_nf :
+    Axioms.empty Lean.Name ∣ [] ⊢[1]
+      funext₀₀.tp ≡ funext₀₀Expr (happlyApp4Expr happly.val) :=
+  prove_funext₀₀_tp_eq
 
 def emptyInterp : Interpretation Lean.Name uHomSeq :=
   Interpretation.empty Lean.Name uHomSeq
@@ -132,10 +227,71 @@ theorem isGrpd₀_all_witness_tp :
     isGrpd₀_all_witness ≫ uHomSeq[1].tp = isGrpd₀_all_tp :=
   isGrpd₀AllWitness_tp.trans isGrpd₀_all_tp_eq_T₀.symm
 
-/-- Groupoid interpretation witnessing `HoTT0.isGrpd₀_all`. -/
+/-! ### Strong function extensionality (`HoTT0.funext₀₀`) -/
+
+abbrev happly_sem : 𝟭_ Ctx.{4} ⟶ uHomSeq[1].Tm :=
+  emptyInterp.interpTm happly.wf_val
+
+theorem happly_sem_tp : happly_sem ≫ uHomSeq[1].tp = happlyT₀ := by
+  have htp : happly_sem ≫ uHomSeq[1].tp = emptyInterp.interpTy happly.wf_tp :=
+    emptyInterp.interpTm_tp happly.wf_val
+  have h1 : emptyInterp.interpTy happly.wf_tp = emptyInterp.interpTy happly_tp_eq_nf.wf_right :=
+    emptyInterp.interpTy_eq happly_tp_eq_nf
+  have h2 : emptyInterp.interpTy happly_tp_eq_nf.wf_right = happlyT₀ :=
+    Part.mem_unique (emptyInterp.interpTy_mem happly_tp_eq_nf.wf_right)
+      (happlyT₀_mem_ofType emptyInterp)
+  exact htp.trans (h1.trans h2)
+
+theorem happly_sem_refl :
+    FunextEquivCtx.reflF₃ ≫
+      FunextEquivCtx.hpId (happly₄OfClosed happly_sem happly_sem_tp)
+        (happly₄OfClosed_tp happly_sem happly_sem_tp) =
+    FunextEquivCtx.rfl_uf₃ := by
+  have hmem : happly_sem ∈ emptyInterp.ofTerm FunextCtx.Γ₀ 1 happly.val :=
+    emptyInterp.interpTm_mem happly.wf_val
+  have heq : emptyInterp.ofTerm FunextCtx.Γ₀ 1 (happlyReflClosedExpr happly.val) =
+      emptyInterp.ofTerm FunextCtx.Γ₀ 1 (rflUf₃ClosedExpr Lean.Name) := by
+    have hL := emptyInterp.interpTm_mem happly_refl_eq_nf.wf_left
+    have hR := emptyInterp.interpTm_mem happly_refl_eq_nf.wf_right
+    have hEq := emptyInterp.interpTm_eq happly_refl_eq_nf
+    exact (Part.eq_some_iff.mpr hL).trans ((congrArg Part.some hEq).trans (Part.eq_some_iff.mpr hR).symm)
+  exact reflF₃_comp_hpId_of_closed_eq emptyInterp happly_sem_tp hmem heq
+
+abbrev funext₀₀_tp : 𝟭_ Ctx.{4} ⟶ uHomSeq[1].Ty :=
+  emptyInterp.interpTy funext₀₀.wf_tp
+
+theorem funext₀₀_tp_eq_T₀ :
+    funext₀₀_tp =
+      FunextEquivCtx.funext₀₀T₀ (happly₄OfClosed happly_sem happly_sem_tp)
+        (happly₄OfClosed_tp happly_sem happly_sem_tp) := by
+  have h1 : funext₀₀_tp = emptyInterp.interpTy funext₀₀_tp_eq_nf.wf_right :=
+    emptyInterp.interpTy_eq funext₀₀_tp_eq_nf
+  have hmem : happly₄OfClosed happly_sem happly_sem_tp ∈
+      emptyInterp.ofTerm FunextCtx.Γ₄ 0 (happlyApp4Expr happly.val) :=
+    happly₄OfClosed_mem emptyInterp happly_sem_tp (emptyInterp.interpTm_mem happly.wf_val)
+  have h2 : emptyInterp.interpTy funext₀₀_tp_eq_nf.wf_right =
+      FunextEquivCtx.funext₀₀T₀ (happly₄OfClosed happly_sem happly_sem_tp)
+        (happly₄OfClosed_tp happly_sem happly_sem_tp) :=
+    Part.mem_unique (emptyInterp.interpTy_mem funext₀₀_tp_eq_nf.wf_right)
+      (funext₀₀T₀_mem_ofType emptyInterp (happly₄OfClosed_tp happly_sem happly_sem_tp) hmem)
+  exact h1.trans h2
+
+/-- Closed semantic witness for `HoTT0.funext₀₀` in `GroupoidModel.uHomSeq`. -/
+def funext₀₀_witness : 𝟭_ Ctx.{4} ⟶ uHomSeq[1].Tm :=
+  FunextEquivCtx.funext₀₀Witness (happly₄OfClosed happly_sem happly_sem_tp)
+    (happly₄OfClosed_tp happly_sem happly_sem_tp) happly_sem_refl
+
+theorem funext₀₀_witness_tp :
+    funext₀₀_witness ≫ uHomSeq[1].tp = funext₀₀_tp :=
+  (FunextEquivCtx.funext₀₀Witness_tp (happly₄OfClosed happly_sem happly_sem_tp)
+    (happly₄OfClosed_tp happly_sem happly_sem_tp) happly_sem_refl).trans
+    funext₀₀_tp_eq_T₀.symm
+
+/-- Groupoid interpretation witnessing both `HoTT0.isGrpd₀_all` and `HoTT0.funext₀₀`. -/
 def hott₀Interp : Interpretation Lean.Name uHomSeq where
   ax := fun
     | ``isGrpd₀_all, 1, _ => some isGrpd₀_all_witness
+    | ``funext₀₀, 1, _ => some funext₀₀_witness
     | _, _, _ => none
 
 theorem hott₀Interp_wf : hott₀Interp.Wf isGrpd₀_all.snocAxioms where
@@ -150,12 +306,31 @@ theorem hott₀Interp_wf : hott₀Interp.Wf isGrpd₀_all.snocAxioms where
         (emptyInterp.interpTy_mem isGrpd₀_all.wf_tp)
     · cases eq
 
+theorem hott₀Interp_wf_funext₀₀ : hott₀Interp.Wf funext₀₀.snocAxioms where
+  ax := by
+    intro c _ eq
+    unfold CheckedAx.snocAxioms Axioms.snoc at eq
+    split_ifs at eq with h
+    · cases eq
+      subst h
+      refine ⟨funext₀₀_witness, rfl, funext₀₀_tp, ?_, funext₀₀_witness_tp⟩
+      exact emptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
+        (emptyInterp.interpTy_mem funext₀₀.wf_tp)
+    · cases eq
+
 instance : Fact (hott₀Interp.Wf isGrpd₀_all.snocAxioms) := ⟨hott₀Interp_wf⟩
+instance : Fact (hott₀Interp.Wf funext₀₀.snocAxioms) := ⟨hott₀Interp_wf_funext₀₀⟩
 
 example : hott₀Interp.interpTm isGrpd₀_all.wf_val = isGrpd₀_all_witness := by
   unfold Interpretation.interpTm Interpretation.ofTerm CheckedAx.val hott₀Interp isGrpd₀_all
   simp only [Part.pure_eq_some, Part.get_some]
   conv => rhs; rw [← Category.id_comp isGrpd₀_all_witness]
+  congr 1
+
+example : hott₀Interp.interpTm funext₀₀.wf_val = funext₀₀_witness := by
+  unfold Interpretation.interpTm Interpretation.ofTerm CheckedAx.val hott₀Interp funext₀₀
+  simp only [Part.pure_eq_some, Part.get_some]
+  conv => rhs; rw [← Category.id_comp funext₀₀_witness]
   congr 1
 
 end GroupoidSemantics

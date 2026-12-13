@@ -540,7 +540,7 @@ private lemma B₄_mem_ofType {χ : Type*} (I : Interpretation χ uHomSeq) :
   dsimp only [B₄, B₂]
   exact uHomSeq.comp_el (by get_elem_tactic) (uHomSeq[0].substWk σ₄ A₂ A₄ rfl) b₂ b₂_tp
 
-private lemma H₄_mem_ofType {χ : Type*} (I : Interpretation χ uHomSeq) :
+lemma H₄_mem_ofType {χ : Type*} (I : Interpretation χ uHomSeq) :
     FunextCtx.H₄ ∈ I.ofType FunextCtx.Γ₄ 0
       (.pi 0 0 (.el (.bvar 3))
         (.Id (.el (.app 0 (.univ 0) (.bvar 3) (.bvar 0)))
