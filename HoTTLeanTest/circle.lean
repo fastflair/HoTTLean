@@ -8,7 +8,7 @@ Develops the synthetic encode–decode proof of `π₁(S¹) ≃ ℤ` inside `HoT
   and prove `ZInt_isSet : isSet₀ ZInt` with zero extra axioms.
 * Set-level univalence `setUv₀₀` on `ZInt` to construct `ua_succZ : Identity Type ZInt ZInt`.
 * Axiomatized 1-truncated circle `S1 : Type 1` (`S1.base`, `S1.loop`, `S1.rec₁`, `S1.rec₁_base`,
-  `S1.rec₁_loop`, `S1.ind₁`, `S1.ind₁_base`) and `funext₁₁`.
+  `S1.rec₁_loop`, `S1.ind₁`, `S1.ind₁_base`) and `funext₀₁`.
 -/
 
 noncomputable section
