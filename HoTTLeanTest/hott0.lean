@@ -294,32 +294,58 @@ def hott₀Interp : Interpretation Lean.Name uHomSeq where
     | ``funext₀₀, 1, _ => some funext₀₀_witness
     | _, _, _ => none
 
-theorem hott₀Interp_wf : hott₀Interp.Wf isGrpd₀_all.snocAxioms where
+theorem hott₀Interp_wf_of_mem {E : Axioms Lean.Name}
+    (hE : ∀ c Al, E c = some Al →
+      (c = ``isGrpd₀_all ∧ Al.1 = (isGrpd₀_all.tp, 1)) ∨
+      (c = ``funext₀₀ ∧ Al.1 = (funext₀₀.tp, 1))) :
+    hott₀Interp.Wf E where
   ax := by
-    intro c _ eq
-    unfold CheckedAx.snocAxioms Axioms.snoc at eq
-    split_ifs at eq with h
-    · cases eq
-      subst h
+    intro c Al eq
+    rcases hE c Al eq with ⟨hc, hAl⟩ | ⟨hc, hAl⟩
+    · subst hc
+      obtain ⟨⟨T, l⟩, hcl⟩ := Al
+      cases hAl
       refine ⟨isGrpd₀_all_witness, rfl, isGrpd₀_all_tp, ?_, isGrpd₀_all_witness_tp⟩
       exact emptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
         (emptyInterp.interpTy_mem isGrpd₀_all.wf_tp)
-    · cases eq
-
-theorem hott₀Interp_wf_funext₀₀ : hott₀Interp.Wf funext₀₀.snocAxioms where
-  ax := by
-    intro c _ eq
-    unfold CheckedAx.snocAxioms Axioms.snoc at eq
-    split_ifs at eq with h
-    · cases eq
-      subst h
+    · subst hc
+      obtain ⟨⟨T, l⟩, hcl⟩ := Al
+      cases hAl
       refine ⟨funext₀₀_witness, rfl, funext₀₀_tp, ?_, funext₀₀_witness_tp⟩
       exact emptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
         (emptyInterp.interpTy_mem funext₀₀.wf_tp)
+
+theorem hott₀Interp_wf : hott₀Interp.Wf isGrpd₀_all.snocAxioms :=
+  hott₀Interp_wf_of_mem fun c Al eq => by
+    unfold CheckedAx.snocAxioms Axioms.snoc at eq
+    split_ifs at eq with h
+    · cases eq; exact Or.inl ⟨h, rfl⟩
+    · cases eq
+
+theorem hott₀Interp_wf_funext₀₀ : hott₀Interp.Wf funext₀₀.snocAxioms :=
+  hott₀Interp_wf_of_mem fun c Al eq => by
+    unfold CheckedAx.snocAxioms Axioms.snoc at eq
+    split_ifs at eq with h
+    · cases eq; exact Or.inr ⟨h, rfl⟩
+    · cases eq
+
+/-- Combined axiom environment containing both `HoTT0.funext₀₀` and `HoTT0.isGrpd₀_all`. -/
+def hott₀BothAxioms : Axioms Lean.Name :=
+  funext₀₀.snocAxioms.snoc isGrpd₀_all.l isGrpd₀_all.name isGrpd₀_all.tp
+    isGrpd₀_all.wf_tp.le_univMax isGrpd₀_all.wf_tp.isClosed
+
+/-- Joint soundness of `{HoTT0.funext₀₀, HoTT0.isGrpd₀_all}` in `GroupoidModel.uHomSeq`. -/
+theorem hott₀Interp_wf_both : hott₀Interp.Wf hott₀BothAxioms :=
+  hott₀Interp_wf_of_mem fun c Al eq => by
+    unfold hott₀BothAxioms CheckedAx.snocAxioms Axioms.snoc at eq
+    split_ifs at eq with h1 h2
+    · cases eq; exact Or.inl ⟨h1, rfl⟩
+    · cases eq; exact Or.inr ⟨h2, rfl⟩
     · cases eq
 
 instance : Fact (hott₀Interp.Wf isGrpd₀_all.snocAxioms) := ⟨hott₀Interp_wf⟩
 instance : Fact (hott₀Interp.Wf funext₀₀.snocAxioms) := ⟨hott₀Interp_wf_funext₀₀⟩
+instance : Fact (hott₀Interp.Wf hott₀BothAxioms) := ⟨hott₀Interp_wf_both⟩
 
 example : hott₀Interp.interpTm isGrpd₀_all.wf_val = isGrpd₀_all_witness := by
   unfold Interpretation.interpTm Interpretation.ofTerm CheckedAx.val hott₀Interp isGrpd₀_all
