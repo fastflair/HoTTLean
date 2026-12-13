@@ -1,23 +1,40 @@
 # **HoTTLean**: Semantics of HoTT in Lean
 
-**HoTTLean** is a Lean formalization of the groupoid model of homotopy type theory,
+[Built with Lean 4.36.0](lean-toolchain)
+
+**HoTTLean** is a Lean 4 formalization of the groupoid model of homotopy type theory,
 as well as of category-theoretic models of Martin-Löf type theories in general,
 together with a proof mode for developing mathematics synthetically in those type theories.
-HoTTLean is work-in-progress.
 
-It currently contains the following components:
+It currently contains the following components (all `sorry`-free in `HoTTLean/`):
 - A deep embedding of MLTT syntax with Π, Σ, Id types, and base constants (`HoTTLean.Syntax`).
-- **SynthLean**, a proof assistant for these deeply embedded theories
-  (`HoTTLean.Frontend`).
-  It includes a certifying typechecker (`HoTTLean.Typechecker`).
-- Natural model semantics of MLTT in presheaf categories (`HoTTLean.Model`)
+- **SynthLean**, a proof assistant for these deeply embedded theories (`HoTTLean.Frontend`),
+  supporting universe-polymorphic `def`s and `axiom`s via on-demand monomorphization
+  and backed by a certifying typechecker (`HoTTLean.Typechecker`) with syntactic fast-paths.
+- Unstructured and natural model semantics of MLTT (`HoTTLean.Model`), including `InternalTheory`
   and a proof that this semantics is sound for the syntax (`ofType_ofTerm_sound`).
-
-- A `sorry`-free construction of the groupoid model of type theory with Π, Σ, Id types (`HoTTLean.Groupoids`).
+- A `sorry`-free construction of the groupoid model (`GroupoidModel.uHomSeq`) and the
+  set-univalent groupoid model (`GroupoidModel.SetModel.uHomSeq`) with Π, Σ, Id types,
+  categorical cubical function extensionality, 1-truncation, and set univalence (`HoTTLean.Groupoids`).
 - Pieces of general mathematics and category theory
   such as the Grothendieck construction for groupoids
   (`HoTTLean.ForMathlib`, `HoTTLean.Grothendieck`, `HoTTLean.Pointed`).
   These are being upstreamed to Mathlib.
+
+### Fork Updates (`witt3rd/HoTTLean`)
+
+This fork (tracking [sinhp/HoTTLean](https://github.com/sinhp/HoTTLean)) includes the following verified enhancements:
+- **Lean `4.36.0` & `module` system:** Upgraded to Lean `4.36.0` / Mathlib `v4.36.0`, migrated all `HoTTLean/`, `ForPoly`, and `Model/Natural/*` modules to the Lean `4.36.0` `module` system, and closed all `sorry`s in `HoTTLean/ForPoly.lean` (`verticalNatTrans`).
+- **Syntax, Frontend & Typechecker:**
+  - Dropped redundant universe level annotations from `Expr`, `Val`, `Neut`, and `equate` (`sinhp/HoTTLean#123`).
+  - Added syntactic fast-paths in the certifying typechecker for `Nat`, WHNF, `bvar` lookup, and axiom prefixes (`sinhp/HoTTLean#142`).
+  - Added universe-polymorphic `def`s and `axiom`s via on-demand monomorphization (`sinhp/HoTTLean#143`).
+  - Ported `UHomSeq.univMax_le` and `InternalTheory` (`sinhp/HoTTLean#168`).
+- **End-to-End Groupoid & Set-Univalent Model Semantics (all `sorry`-free):**
+  - **UniTT** (`HoTTLeanTest/unitt.lean`, `HoTTLean/Groupoids/Funext.lean`): Complete Groupoid model interpretation of all UniTT axioms (`Unit`, `u`, `uniq_u`, `funext`, `uniq_fn`) with semantic readout witnesses.
+  - **HoTT0 in `GroupoidModel.uHomSeq`** (`HoTTLean/Groupoids/{Truncated,FunextEquiv*,SetUnivalenceRefutation}.lean`, `HoTTLeanTest/hott0.lean`): Joint soundness of `{HoTT0.isGrpd₀_all, HoTT0.funext₀₀}` (`hott₀Interp_wf_both`), plus a formal **refutation** of `HoTT0.setUv₀₀` in `GroupoidModel.uHomSeq` (`not_exists_setUv₀₀_witness`, via `Discrete Unit` vs. `Codiscrete Bool`).
+  - **HoTT0 in `GroupoidModel.SetModel.uHomSeq`** (`HoTTLean/Groupoids/{SetModel,SetModelWitnesses,SetModelUnivalence,SetModelUnivalenceBridge}.lean`, `HoTTLeanTest/hott0.lean`): Set-univalent groupoid model whose level-0 universe classifies `Core (AsSmall (Type 0))` inside `Grpd.{4, 4}`, proving **joint soundness of all three `HoTT0` axioms** `{HoTT0.isGrpd₀_all, HoTT0.funext₀₀, HoTT0.setUv₀₀}` (`setModelHott₀Interp_wf_all`) with kernel-checked `equateTp`/`equateTm` bridges and semantic readout witnesses.
+  - **Magma SIP** (`HoTTLeanTest/magma.lean`): Structure Identity Principle for set-magmas in `hott0` (`sinhp/HoTTLean#172`).
 
 Documentation of the Lean code can be found
 [here](https://sinhp.github.io/HoTTLean/docs/).
@@ -31,8 +48,8 @@ Mathematics in Lean](https://voidma.in/assets/papers/2026nawrocki_certifying_pro
 
 ### Dependencies
 
-We rely on [Mathlib](https://github.com/leanprover-community/mathlib4)
-and [Poly](https://github.com/sinhp/Poly/),
+We rely on [Mathlib](https://github.com/leanprover-community/mathlib4) (`v4.36.0`)
+and [Poly](https://github.com/witt3rd/Poly/) (fork of [sinhp/Poly](https://github.com/sinhp/Poly/)),
 a formalization of polynomial functors.
 
 ### How can I try out HoTTLean?
@@ -52,10 +69,12 @@ lake test
 
 Examples demonstrating the usage of SynthLean (for internal reasoning)
 and of our model definitions (for external reasoning)
-can be found under `HoTTLeanTest/`:
-- `HoTTLeanTest/unitt` specifies a type theory with a unit type.
-- `HoTTLeanTest/hott0` defines HoTT0,
-  a version of HoTT where univalence only holds for h-sets.
+can be found under `HoTTLeanTest/` (all verified by `lake test`):
+- `HoTTLeanTest/basic` and `HoTTLeanTest/import` exercise core MLTT syntax and module imports.
+- `HoTTLeanTest/poly` demonstrates universe-polymorphic `def`s and `axiom`s via monomorphization.
+- `HoTTLeanTest/unitt` specifies UniTT (unit type + function extensionality) and proves its full soundness in `GroupoidModel.uHomSeq`.
+- `HoTTLeanTest/hott0` defines HoTT0 (`isGrpd₀_all`, `funext₀₀`, `setUv₀₀`), proves `{isGrpd₀_all, funext₀₀}` soundness and `setUv₀₀` refutation in `GroupoidModel.uHomSeq`, and proves full joint soundness of `{isGrpd₀_all, funext₀₀, setUv₀₀}` in `GroupoidModel.SetModel.uHomSeq`.
+- `HoTTLeanTest/magma` proves the Structure Identity Principle (SIP) for set-magmas in `hott0`.
 
 ### Can I contribute to HoTTLean?
 
