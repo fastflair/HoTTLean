@@ -522,3 +522,87 @@ abbrev btrue := @FiniteSeq.btrue
 abbrev bfalse := @FiniteSeq.bfalse
 abbrev boolRec := @FiniteSeq.boolRec
 
+/-! ## Natural numbers (`Nat`) -/
+
+class NatSeq (s : UHomSeq Ctx) where
+  nat (s) {Γ : Ctx} : Γ ⟶ (s[0]'(by get_elem_tactic)).Ty
+  comp_nat {Δ Γ : Ctx} (σ : Δ ⟶ Γ) :
+    σ ≫ nat (Γ := Γ) = nat (Γ := Δ)
+  zero (s) {Γ : Ctx} : Γ ⟶ (s[0]'(by get_elem_tactic)).Tm
+  zero_tp {Γ : Ctx} :
+    zero (Γ := Γ) ≫ (s[0]'(by get_elem_tactic)).tp = nat (Γ := Γ)
+  comp_zero {Δ Γ : Ctx} (σ : Δ ⟶ Γ) :
+    σ ≫ zero (Γ := Γ) = zero (Γ := Δ)
+  succ (s) {Γ : Ctx} (n : Γ ⟶ (s[0]'(by get_elem_tactic)).Tm)
+    (hn : n ≫ (s[0]'(by get_elem_tactic)).tp = nat (Γ := Γ)) : Γ ⟶ (s[0]'(by get_elem_tactic)).Tm
+  succ_tp {Γ : Ctx} (n : Γ ⟶ (s[0]'(by get_elem_tactic)).Tm) (hn) :
+    succ n hn ≫ (s[0]'(by get_elem_tactic)).tp = nat (Γ := Γ)
+  comp_succ {Δ Γ : Ctx} (σ : Δ ⟶ Γ) (n : Γ ⟶ (s[0]'(by get_elem_tactic)).Tm) (hn) :
+    σ ≫ succ n hn = succ (σ ≫ n) (by rw [Category.assoc, hn, comp_nat])
+  natRec (s) (j : Nat) (jlen : j < s.length + 1 := by get_elem_tactic) {Γ : Ctx}
+    (M : (s[0]'(by get_elem_tactic)).ext (nat (Γ := Γ)) ⟶ s[j].Ty)
+    (z : Γ ⟶ s[j].Tm)
+    (hz : z ≫ s[j].tp = (s[0]'(by get_elem_tactic)).sec (nat (Γ := Γ)) (zero (Γ := Γ)) zero_tp ≫ M)
+    (step : s[j].ext M ⟶ s[j].Tm)
+    (hstep : step ≫ s[j].tp =
+      s[j].disp M ≫
+        (s[0]'(by get_elem_tactic)).substCons ((s[0]'(by get_elem_tactic)).disp (nat (Γ := Γ)))
+          (nat (Γ := Γ))
+          (succ ((s[0]'(by get_elem_tactic)).var (nat (Γ := Γ)))
+            (by rw [UnstructuredUniverse.var_tp, comp_nat]))
+          (by rw [succ_tp, comp_nat]) ≫ M)
+    (n : Γ ⟶ (s[0]'(by get_elem_tactic)).Tm)
+    (hn : n ≫ (s[0]'(by get_elem_tactic)).tp = nat (Γ := Γ)) : Γ ⟶ s[j].Tm
+  natRec_tp {j jlen Γ} (M z hz step hstep n hn) :
+    natRec j jlen M z hz step hstep n hn ≫ s[j].tp =
+      (s[0]'(by get_elem_tactic)).sec (nat (Γ := Γ)) n hn ≫ M
+  natRec_zero {j jlen Γ} (M z hz step hstep) :
+    natRec j jlen M z hz step hstep (zero (Γ := Γ)) zero_tp = z
+  natRec_succ {j jlen Γ} (M z hz step hstep n hn) :
+    natRec j jlen M z hz step hstep (succ n hn) (succ_tp n hn) =
+      s[j].substCons ((s[0]'(by get_elem_tactic)).sec (nat (Γ := Γ)) n hn) M
+        (natRec j jlen M z hz step hstep n hn) (natRec_tp M z hz step hstep n hn) ≫ step
+  comp_natRec {j jlen Δ Γ} (σ : Δ ⟶ Γ) (M z hz step hstep n hn) :
+    σ ≫ natRec j jlen M z hz step hstep n hn =
+      natRec j jlen
+        ((s[0]'(by get_elem_tactic)).substWk σ (nat (Γ := Γ)) (nat (Γ := Δ)) (comp_nat σ) ≫ M)
+        (σ ≫ z)
+        (by
+          rw [Category.assoc, hz, ← Category.assoc, ← Category.assoc]
+          congr 1
+          apply ((s[0]'(by get_elem_tactic)).disp_pullback (nat (Γ := Γ))).hom_ext
+          · simp [comp_zero]
+          · simp)
+        (s[j].substWk
+            ((s[0]'(by get_elem_tactic)).substWk σ (nat (Γ := Γ)) (nat (Γ := Δ)) (comp_nat σ))
+            M _ rfl ≫ step)
+        (by
+          have hcomm :
+              (s[0]'(by get_elem_tactic)).substWk σ (nat (Γ := Γ)) (nat (Γ := Δ)) (comp_nat σ) ≫
+                (s[0]'(by get_elem_tactic)).substCons ((s[0]'(by get_elem_tactic)).disp (nat (Γ := Γ)))
+                  (nat (Γ := Γ))
+                  (succ ((s[0]'(by get_elem_tactic)).var (nat (Γ := Γ)))
+                    (by rw [UnstructuredUniverse.var_tp, comp_nat]))
+                  (by rw [succ_tp, comp_nat]) =
+              (s[0]'(by get_elem_tactic)).substCons ((s[0]'(by get_elem_tactic)).disp (nat (Γ := Δ)))
+                (nat (Γ := Δ))
+                (succ ((s[0]'(by get_elem_tactic)).var (nat (Γ := Δ)))
+                  (by rw [UnstructuredUniverse.var_tp, comp_nat]))
+                (by rw [succ_tp, comp_nat]) ≫
+              (s[0]'(by get_elem_tactic)).substWk σ (nat (Γ := Γ)) (nat (Γ := Δ)) (comp_nat σ) := by
+            apply ((s[0]'(by get_elem_tactic)).disp_pullback (nat (Γ := Γ))).hom_ext
+            · simp [comp_succ]
+            · simp
+          rw [Category.assoc, hstep, ← Category.assoc, ← Category.assoc,
+            UnstructuredUniverse.substWk_disp, Category.assoc, Category.assoc,
+            ← Category.assoc _ _ M, hcomm, Category.assoc])
+        (σ ≫ n) (by rw [Category.assoc, hn, comp_nat])
+
+attribute [simp] NatSeq.comp_nat NatSeq.zero_tp NatSeq.comp_zero
+  NatSeq.succ_tp NatSeq.comp_succ NatSeq.natRec_tp NatSeq.natRec_zero
+
+abbrev nat := @NatSeq.nat
+abbrev zero := @NatSeq.zero
+abbrev succ := @NatSeq.succ
+abbrev natRec := @NatSeq.natRec
+

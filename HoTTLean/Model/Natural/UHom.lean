@@ -1073,3 +1073,76 @@ abbrev bool := @FiniteSeq.bool
 abbrev btrue := @FiniteSeq.btrue
 abbrev bfalse := @FiniteSeq.bfalse
 abbrev boolRec := @FiniteSeq.boolRec
+
+/-! ## Natural numbers (`Nat`) -/
+
+class NatSeq (s : UHomSeq Ctx) where
+  nat (s) {Γ : Ctx} (zlen : 0 < s.length + 1 := by get_elem_tactic) : y(Γ) ⟶ s[0].Ty
+  comp_nat {Δ Γ : Ctx} (zlen : 0 < s.length + 1 := by get_elem_tactic) (σ : Δ ⟶ Γ) :
+    ym(σ) ≫ nat (Γ := Γ) zlen = nat (Γ := Δ) zlen
+  zero (s) {Γ : Ctx} (zlen : 0 < s.length + 1 := by get_elem_tactic) : y(Γ) ⟶ s[0].Tm
+  zero_tp {Γ : Ctx} (zlen : 0 < s.length + 1 := by get_elem_tactic) :
+    zero (Γ := Γ) zlen ≫ s[0].tp = nat (Γ := Γ) zlen
+  comp_zero {Δ Γ : Ctx} (zlen : 0 < s.length + 1 := by get_elem_tactic) (σ : Δ ⟶ Γ) :
+    ym(σ) ≫ zero (Γ := Γ) zlen = zero (Γ := Δ) zlen
+  succ (s) {Γ : Ctx} (zlen : 0 < s.length + 1 := by get_elem_tactic)
+    (n : y(Γ) ⟶ s[0].Tm) (hn : n ≫ s[0].tp = nat (Γ := Γ) zlen) : y(Γ) ⟶ s[0].Tm
+  succ_tp {Γ : Ctx} (zlen : 0 < s.length + 1 := by get_elem_tactic) (n : y(Γ) ⟶ s[0].Tm) (hn) :
+    succ zlen n hn ≫ s[0].tp = nat (Γ := Γ) zlen
+  comp_succ {Δ Γ : Ctx} (zlen : 0 < s.length + 1 := by get_elem_tactic) (σ : Δ ⟶ Γ)
+    (n : y(Γ) ⟶ s[0].Tm) (hn) :
+    ym(σ) ≫ succ zlen n hn = succ zlen (ym(σ) ≫ n) (by rw [Category.assoc, hn, comp_nat])
+  natRec (s) (j : Nat) (zlen : 0 < s.length + 1 := by get_elem_tactic)
+    (jlen : j < s.length + 1 := by get_elem_tactic) {Γ : Ctx}
+    (M : y(s[0].ext (nat (Γ := Γ) zlen)) ⟶ s[j].Ty)
+    (z : y(Γ) ⟶ s[j].Tm)
+    (hz : z ≫ s[j].tp = ym(s[0].sec (nat (Γ := Γ) zlen) (zero (Γ := Γ) zlen) (zero_tp zlen)) ≫ M)
+    (step : y(s[j].ext M) ⟶ s[j].Tm)
+    (hstep : step ≫ s[j].tp =
+      ym(s[j].disp M ≫
+        substCons s[0] (s[0].disp (nat (Γ := Γ) zlen)) (nat (Γ := Γ) zlen)
+          (succ zlen (s[0].var (nat (Γ := Γ) zlen)) (by simp [comp_nat]))
+          (by simp [succ_tp, comp_nat])) ≫ M)
+    (n : y(Γ) ⟶ s[0].Tm)
+    (hn : n ≫ s[0].tp = nat (Γ := Γ) zlen) : y(Γ) ⟶ s[j].Tm
+  natRec_tp {j zlen jlen Γ} (M z hz step hstep n hn) :
+    natRec j zlen jlen M z hz step hstep n hn ≫ s[j].tp =
+      ym(s[0].sec (nat (Γ := Γ) zlen) n hn) ≫ M
+  natRec_zero {j zlen jlen Γ} (M z hz step hstep) :
+    natRec j zlen jlen M z hz step hstep (zero (Γ := Γ) zlen) (zero_tp zlen) = z
+  natRec_succ {j zlen jlen Γ} (M z hz step hstep n hn) :
+    natRec j zlen jlen M z hz step hstep (succ zlen n hn) (succ_tp zlen n hn) =
+      ym(substCons s[j] (s[0].sec (nat (Γ := Γ) zlen) n hn) M
+        (natRec j zlen jlen M z hz step hstep n hn) (natRec_tp M z hz step hstep n hn)) ≫ step
+  comp_natRec {j zlen jlen Δ Γ} (σ : Δ ⟶ Γ) (M z hz step hstep n hn) :
+    ym(σ) ≫ natRec j zlen jlen M z hz step hstep n hn =
+      natRec j zlen jlen
+        (ym(s[0].substWk σ (nat (Γ := Γ) zlen) (nat (Γ := Δ) zlen) (comp_nat zlen σ)) ≫ M)
+        (ym(σ) ≫ z)
+        (by
+          rw [Category.assoc, hz, ← Functor.map_comp_assoc,
+            comp_sec (eq := comp_nat zlen σ)]
+          simp [comp_zero])
+        (ym(s[j].substWk
+            (s[0].substWk σ (nat (Γ := Γ) zlen) (nat (Γ := Δ) zlen) (comp_nat zlen σ))
+            M _ rfl) ≫ step)
+        (by
+          rw [Category.assoc, hstep, ← Functor.map_comp_assoc, ← Functor.map_comp_assoc]
+          congr 1
+          apply congrArg yoneda.map
+          rw [NaturalModel.Universe.substWk_disp_assoc, Category.assoc]
+          congr 1
+          apply yoneda.map_injective
+          apply (s[0].disp_pullback (nat (Γ := Γ) zlen)).hom_ext
+          · simp [comp_succ]
+          · simp [← Functor.map_comp, NaturalModel.Universe.substWk_disp,
+              NaturalModel.Universe.substCons_disp_assoc])
+        (ym(σ) ≫ n) (by rw [Category.assoc, hn, comp_nat])
+
+attribute [simp] NatSeq.comp_nat NatSeq.zero_tp NatSeq.comp_zero
+  NatSeq.succ_tp NatSeq.comp_succ NatSeq.natRec_tp NatSeq.natRec_zero
+
+abbrev nat := @NatSeq.nat
+abbrev zero := @NatSeq.zero
+abbrev succ := @NatSeq.succ
+abbrev natRec := @NatSeq.natRec

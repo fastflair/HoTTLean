@@ -294,8 +294,8 @@ structure Interpretation (χ : Type*) (s : UHomSeq 𝒞) where
 namespace Interpretation
 
 variable {s : UHomSeq 𝒞} {χ : Type*} (I : Interpretation χ s)
-variable [s.PiSeq] [s.SigSeq] [s.IdSeq] [s.FiniteSeq]
-open UHomSeq PiSeq SigSeq IdSeq FiniteSeq
+variable [s.PiSeq] [s.SigSeq] [s.IdSeq] [s.FiniteSeq] [s.NatSeq]
+open UHomSeq PiSeq SigSeq IdSeq FiniteSeq NatSeq
 
 mutual
 /- Recall: cannot have `ofCtx` appearing in the output types
@@ -341,6 +341,9 @@ def ofType (Γ : s.CObj) (l : Nat) :
   | .bool, _ =>
     Part.assert (l = 0) fun l0 => do
     return l0 ▸ s.bool
+  | .nat, _ =>
+    Part.assert (l = 0) fun l0 => do
+    return l0 ▸ s.nat
   | _, _ => .none
 
 def ofTerm (Γ : s.CObj) (l : Nat) :
@@ -436,6 +439,27 @@ def ofTerm (Γ : s.CObj) (l : Nat) :
     let b ← ofTerm Γ 0 b
     Part.assert (b ≫ s[0].tp = s.bool) fun hb => do
     return s.boolRec l llen M t ht f hf b hb
+  | .zero, _ =>
+    Part.assert (l = 0) fun l0 => do
+    return l0 ▸ s.zero
+  | .succ n, _ =>
+    Part.assert (l = 0) fun l0 => do
+    let n ← ofTerm Γ 0 n
+    Part.assert (n ≫ s[0].tp = s.nat) fun hn => do
+    return l0 ▸ s.succ n hn
+  | .natRec M z step n, llen => do
+    let M ← ofType (Γ.snoc (by get_elem_tactic) s.nat) l M
+    let z ← ofTerm Γ l z
+    Part.assert (z ≫ s[l].tp = s[0].sec s.nat s.zero NatSeq.zero_tp ≫ M) fun hz => do
+    let step ← ofTerm ((Γ.snoc (by get_elem_tactic) s.nat).snoc llen M) l step
+    Part.assert (step ≫ s[l].tp =
+      s[l].disp M ≫
+        s[0].substCons (s[0].disp s.nat) s.nat
+          (s.succ (s[0].var s.nat) (by rw [UnstructuredUniverse.var_tp, NatSeq.comp_nat]))
+          (by rw [NatSeq.succ_tp, NatSeq.comp_nat]) ≫ M) fun hstep => do
+    let n ← ofTerm Γ 0 n
+    Part.assert (n ≫ s[0].tp = s.nat) fun hn => do
+    return s.natRec l llen M z hz step hstep n hn
   | _, _ => .none
 
 end
@@ -503,6 +527,11 @@ theorem mem_ofType_unit {Γ l} {llen : l < s.length + 1} {x} :
 @[simp]
 theorem mem_ofType_bool {Γ l} {llen : l < s.length + 1} {x} :
     x ∈ I.ofType Γ l .bool llen ↔ ∃ l0 : l = 0, x = l0 ▸ s.bool := by
+  dsimp only [ofType]; simp_part; exact exists_congr fun _ => by subst l; simp_part
+
+@[simp]
+theorem mem_ofType_nat {Γ l} {llen : l < s.length + 1} {x} :
+    x ∈ I.ofType Γ l .nat llen ↔ ∃ l0 : l = 0, x = l0 ▸ s.nat := by
   dsimp only [ofType]; simp_part; exact exists_congr fun _ => by subst l; simp_part
 
 @[simp]
@@ -762,6 +791,9 @@ theorem mem_ofType_ofTerm_subst' {full}
   case bool.left =>
     obtain ⟨rfl, H⟩ := I.mem_ofType_bool.1 H; simp at H; subst H
     simp only [Expr.subst, mem_ofType_bool, exists_true_left, FiniteSeq.comp_bool]
+  case nat.left =>
+    obtain ⟨rfl, H⟩ := I.mem_ofType_nat.1 H; simp at H; subst H
+    simp only [Expr.subst, mem_ofType_nat, exists_true_left, NatSeq.comp_nat]
 
   case ax =>
     simp only [Expr.subst, mem_ofTerm_ax] at H ⊢
@@ -892,6 +924,48 @@ theorem mem_ofType_ofTerm_subst' {full}
     · rw [Category.assoc, f_tp, ← Category.assoc, ← Category.assoc]
       congr 1
       apply (s[0].disp_pullback s.bool).hom_ext <;> simp
+  case zero =>
+    dsimp only [ofTerm] at H; simp_part at H
+    obtain ⟨rfl, H⟩ := H; simp at H; subst H
+    simp only [Expr.subst, ofTerm]; simp_part
+    simp
+  case succ ihn =>
+    dsimp only [ofTerm] at H; simp_part at H
+    obtain ⟨rfl, H⟩ := H; simp at H
+    obtain ⟨n', hn, n_tp, rfl⟩ := H
+    simp only [Expr.subst, ofTerm]; simp_part
+    exact ⟨_, (ihn (by get_elem_tactic) σ).2 hn, by simp [n_tp], NatSeq.comp_succ ..⟩
+  case natRec ihM ihz ihs ihn =>
+    dsimp only [ofTerm] at H; simp_part at H
+    obtain ⟨M', hM, z', hz, z_tp, s', hs, s_tp, n', hn, n_tp, rfl⟩ := H
+    simp only [Expr.subst, ofTerm]; simp_part
+    refine ⟨_, ?_, _, (ihz llen σ).2 hz, ?_, _, ?_, ?_, _,
+      (ihn (by get_elem_tactic) σ).2 hn, by simp [n_tp], NatSeq.comp_natRec ..⟩
+    · rw [← CSb.up_toSb (eq := NatSeq.comp_nat sσ)]
+      exact (ihM llen (σ.up (by get_elem_tactic) s.nat s.nat (NatSeq.comp_nat sσ))).1 hM
+    · rw [Category.assoc, z_tp, ← Category.assoc, ← Category.assoc]
+      congr 1
+      apply (s[0].disp_pullback s.nat).hom_ext <;> simp
+    · let σ1 := σ.up (by get_elem_tactic) s.nat s.nat (NatSeq.comp_nat sσ)
+      let σ2 := σ1.up llen M' (s[0].substWk sσ s.nat s.nat (NatSeq.comp_nat sσ) ≫ M') rfl
+      have hsb : Expr.up (Expr.up σ.toSb) = σ2.toSb :=
+        (congrArg Expr.up (σ.up_toSb (eq := NatSeq.comp_nat sσ)).symm).trans (σ1.up_toSb (eq := rfl)).symm
+      exact Eq.subst (motive := fun τ => _ ∈ I.ofTerm _ l (Expr.subst τ _) llen) hsb.symm ((ihs llen σ2).2 hs)
+    · have hcomm :
+          s[0].substWk sσ s.nat s.nat (NatSeq.comp_nat sσ) ≫
+            s[0].substCons (s[0].disp s.nat) s.nat
+              (s.succ (s[0].var s.nat) (by rw [UnstructuredUniverse.var_tp, NatSeq.comp_nat]))
+              (by rw [NatSeq.succ_tp, NatSeq.comp_nat]) =
+          s[0].substCons (s[0].disp s.nat) s.nat
+            (s.succ (s[0].var s.nat) (by rw [UnstructuredUniverse.var_tp, NatSeq.comp_nat]))
+            (by rw [NatSeq.succ_tp, NatSeq.comp_nat]) ≫
+          s[0].substWk sσ s.nat s.nat (NatSeq.comp_nat sσ) := by
+        apply (s[0].disp_pullback s.nat).hom_ext
+        · simp [NatSeq.comp_succ]
+        · simp
+      rw [Category.assoc, s_tp, ← Category.assoc, ← Category.assoc,
+        UnstructuredUniverse.substWk_disp, Category.assoc, Category.assoc,
+        ← Category.assoc _ _ M', hcomm, Category.assoc]
 
 -- FIXME: I think `_ ∈ ofType/ofTerm _ l .. ⇒ l < s.length + 1`,
 -- so we should be able to drop that argument everywhere;
@@ -1015,6 +1089,9 @@ theorem WfTpIH.unit {Γ} : I.WfCtxIH Γ → I.WfTpIH Γ 0 .unit
 theorem WfTpIH.bool {Γ} : I.WfCtxIH Γ → I.WfTpIH Γ 0 .bool
   | ⟨_, hΓ⟩ => ⟨_, hΓ, by get_elem_tactic, _, I.mem_ofType_bool.2 ⟨rfl, rfl⟩⟩
 
+theorem WfTpIH.nat {Γ} : I.WfCtxIH Γ → I.WfTpIH Γ 0 .nat
+  | ⟨_, hΓ⟩ => ⟨_, hΓ, by get_elem_tactic, _, I.mem_ofType_nat.2 ⟨rfl, rfl⟩⟩
+
 theorem WfTmIH.star {Γ} : I.WfCtxIH Γ → I.WfTmIH Γ 0 .unit .star
   | ⟨_, hΓ⟩ => ⟨_, hΓ, by get_elem_tactic, _, I.mem_ofType_unit.2 ⟨rfl, rfl⟩,
       s.star, by dsimp only [ofTerm]; simp_part, FiniteSeq.star_tp⟩
@@ -1026,6 +1103,19 @@ theorem WfTmIH.btrue {Γ} : I.WfCtxIH Γ → I.WfTmIH Γ 0 .bool .btrue
 theorem WfTmIH.bfalse {Γ} : I.WfCtxIH Γ → I.WfTmIH Γ 0 .bool .bfalse
   | ⟨_, hΓ⟩ => ⟨_, hΓ, by get_elem_tactic, _, I.mem_ofType_bool.2 ⟨rfl, rfl⟩,
       s.bfalse, by dsimp only [ofTerm]; simp_part, FiniteSeq.bfalse_tp⟩
+
+theorem WfTmIH.zero {Γ} : I.WfCtxIH Γ → I.WfTmIH Γ 0 .nat .zero
+  | ⟨_, hΓ⟩ => ⟨_, hΓ, by get_elem_tactic, _, I.mem_ofType_nat.2 ⟨rfl, rfl⟩,
+      s.zero, by dsimp only [ofTerm]; simp_part, NatSeq.zero_tp⟩
+
+theorem EqTmIH.succ {Γ n n'} :
+    I.EqTmIH Γ 0 .nat n n' → I.EqTmIH Γ 0 .nat (.succ n) (.succ n')
+  | ⟨sΓ, hΓ, _, _, hN, sn, hn, hn', hntp⟩ => by
+    obtain ⟨_, hNeq⟩ := I.mem_ofType_nat.1 hN; simp at hNeq; subst hNeq
+    refine ⟨sΓ, hΓ, by get_elem_tactic, s.nat, I.mem_ofType_nat.2 ⟨rfl, rfl⟩,
+      s.succ sn hntp, ?_, ?_, NatSeq.succ_tp ..⟩
+    · dsimp only [ofTerm]; simp_part; exact ⟨_, hn, hntp, rfl⟩
+    · dsimp only [ofTerm]; simp_part; exact ⟨_, hn', hntp, rfl⟩
 
 theorem EqTmIH.emptyRec {Γ M M' e e' l} :
     I.EqTpIH ((.empty, 0) :: Γ) l M M' →
@@ -1145,6 +1235,152 @@ theorem EqTmIH.boolRec_bfalse {Γ M t f l} :
     dsimp only [ofTerm]; simp_part
     exact ⟨_, hM, _, ht, http, _, hf, hftp, _, rfl, FiniteSeq.bfalse_tp,
       (FiniteSeq.boolRec_bfalse ..).symm⟩
+
+theorem mem_ofType_natStepSb {sΓ : s.CObj} {l} (llen : l < s.length + 1)
+    {M} {sM : (sΓ.snoc (by get_elem_tactic) s.nat).1 ⟶ s[l].Ty}
+    (hM : sM ∈ I.ofType (sΓ.snoc (by get_elem_tactic) s.nat) l M llen) :
+    s[l].disp sM ≫
+      s[0].substCons (s[0].disp s.nat) s.nat
+        (s.succ (s[0].var s.nat) (by rw [UnstructuredUniverse.var_tp, NatSeq.comp_nat]))
+        (by rw [NatSeq.succ_tp, NatSeq.comp_nat]) ≫ sM ∈
+      I.ofType ((sΓ.snoc (by get_elem_tactic) s.nat).snoc llen sM) l (M.subst Expr.natStepSb) llen := by
+  have hvar0 : s[0].var s.nat ∈ I.ofTerm (sΓ.snoc (Nat.zero_lt_succ _) s.nat) 0 (.bvar 0) := by
+    simp [ofTerm, UHomSeq.CObj.snoc, UHomSeq.CObj.var, UHomSeq.ExtSeq.var, Part.assert_pos rfl]
+    exact Part.mem_some _
+  have hvar1 : s[l].disp sM ≫ s[0].var s.nat ∈
+      I.ofTerm ((sΓ.snoc (Nat.zero_lt_succ _) s.nat).snoc llen sM) 0 (.bvar 1) :=
+    I.mem_ofTerm_wk llen hvar0
+  have hvar1_tp : (s[l].disp sM ≫ s[0].var s.nat) ≫ s[0].tp = s.nat :=
+    (Category.assoc ..).trans ((congrArg (s[l].disp sM ≫ ·)
+      ((UnstructuredUniverse.var_tp ..).trans (NatSeq.comp_nat _))).trans (NatSeq.comp_nat _))
+  have hsucc1 : s.succ (s[l].disp sM ≫ s[0].var s.nat) hvar1_tp ∈
+      I.ofTerm ((sΓ.snoc (Nat.zero_lt_succ _) s.nat).snoc llen sM) 0 (.succ (.bvar 1)) := by
+    dsimp only [ofTerm]; simp_part; exact ⟨_, hvar1, hvar1_tp, rfl⟩
+  let hwk2 : I.CSb ((sΓ.snoc (by get_elem_tactic) s.nat).snoc llen sM) sΓ
+      (s[l].disp sM ≫ s[0].disp s.nat) true :=
+    .comp (.wk llen sM false) (.wk (by get_elem_tactic) s.nat true)
+  have hsucc1_tp : s.succ (s[l].disp sM ≫ s[0].var s.nat) hvar1_tp ≫ s[0].tp =
+      (s[l].disp sM ≫ s[0].disp s.nat) ≫ s.nat :=
+    (NatSeq.succ_tp ..).trans (NatSeq.comp_nat _).symm
+  let hcsb : I.CSb ((sΓ.snoc (by get_elem_tactic) s.nat).snoc llen sM)
+      (sΓ.snoc (by get_elem_tactic) s.nat)
+      (s[0].substCons (s[l].disp sM ≫ s[0].disp s.nat) s.nat
+        (s.succ (s[l].disp sM ≫ s[0].var s.nat) hvar1_tp) hsucc1_tp) true :=
+    .snoc' hwk2 (by get_elem_tactic) s.nat (.succ (.bvar 1)) (by simp) hsucc1_tp hsucc1
+  have hto : hcsb.toSb = Expr.natStepSb := by
+    ext i; cases i <;> rfl
+  have hres := (I.mem_ofType_ofTerm_subst llen hcsb hto).1 hM
+  have heq : s[0].substCons (s[l].disp sM ≫ s[0].disp s.nat) s.nat
+        (s.succ (s[l].disp sM ≫ s[0].var s.nat) hvar1_tp) hsucc1_tp =
+      s[l].disp sM ≫
+        s[0].substCons (s[0].disp s.nat) s.nat
+          (s.succ (s[0].var s.nat) (by rw [UnstructuredUniverse.var_tp, NatSeq.comp_nat]))
+          (by rw [NatSeq.succ_tp, NatSeq.comp_nat]) := by
+    apply (s[0].disp_pullback s.nat).hom_ext
+    · exact (UnstructuredUniverse.substCons_var ..).trans
+        ((NatSeq.comp_succ (s[l].disp sM) (s[0].var s.nat) _).symm.trans
+          ((congrArg (s[l].disp sM ≫ ·) (UnstructuredUniverse.substCons_var ..).symm).trans
+            (Category.assoc ..).symm))
+    · exact (UnstructuredUniverse.substCons_disp ..).trans
+        ((congrArg (s[l].disp sM ≫ ·) (UnstructuredUniverse.substCons_disp ..).symm).trans
+          (Category.assoc ..).symm)
+  exact Eq.subst (motive := fun f => f ∈ I.ofType _ l (M.subst Expr.natStepSb) llen)
+    ((congrArg (· ≫ sM) heq).trans (Category.assoc ..)) hres
+
+theorem EqTmIH.natRec {Γ M M' z z' step step' n n' l} :
+    I.EqTpIH ((.nat, 0) :: Γ) l M M' →
+    I.EqTmIH Γ l (M.subst Expr.zero.toSb) z z' →
+    I.EqTmIH ((M, l) :: (.nat, 0) :: Γ) l (M.subst Expr.natStepSb) step step' →
+    I.EqTmIH Γ 0 .nat n n' →
+    I.EqTmIH Γ l (M.subst n.toSb) (.natRec M z step n) (.natRec M' z' step' n')
+  | ⟨_, hΓM, llen, sM, hM, hM'⟩, ⟨sΓ, hΓz, _, _, hMz, sz, hz, hz', hztp⟩,
+    ⟨_, hΓs, _, _, hMs, sstep, hstep, hstep', hsteptp⟩, ⟨_, hΓ, _, _, hN, sn, hn, hn', hntp⟩ => by
+    obtain ⟨_, hΓ₁, _, _, hN₁, rfl⟩ := I.mem_ofCtx_snoc.1 hΓM
+    obtain ⟨_, hΓM₂, _, _, hM₂, rfl⟩ := I.mem_ofCtx_snoc.1 hΓs
+    cases Part.mem_unique hΓ₁ hΓz
+    cases Part.mem_unique hΓ hΓz
+    cases Part.mem_unique hΓM₂ hΓM
+    cases Part.mem_unique hM₂ hM
+    obtain ⟨_, hNeq⟩ := I.mem_ofType_nat.1 hN; simp at hNeq; subst hNeq
+    obtain ⟨_, hNeq₁⟩ := I.mem_ofType_nat.1 hN₁; simp at hNeq₁; subst hNeq₁
+    have hzero : s.zero ∈ I.ofTerm sΓ 0 .zero := by dsimp only [ofTerm]; simp_part
+    cases Part.mem_unique hMz (I.mem_ofType_toSb (by omega) hzero NatSeq.zero_tp hM)
+    cases Part.mem_unique hMs (I.mem_ofType_natStepSb llen hM)
+    have hMn := I.mem_ofType_toSb (by omega) hn hntp hM
+    refine ⟨_, hΓ, llen, _, hMn, s.natRec l llen sM sz hztp sstep hsteptp sn hntp,
+      ?_, ?_, NatSeq.natRec_tp ..⟩
+    · dsimp only [ofTerm]; simp_part; exact ⟨_, hM, _, hz, hztp, _, hstep, hsteptp, _, hn, hntp, rfl⟩
+    · dsimp only [ofTerm]; simp_part; exact ⟨_, hM', _, hz', hztp, _, hstep', hsteptp, _, hn', hntp, rfl⟩
+
+theorem EqTmIH.natRec_zero {Γ M z step l} :
+    I.WfTpIH ((.nat, 0) :: Γ) l M →
+    I.WfTmIH Γ l (M.subst Expr.zero.toSb) z →
+    I.WfTmIH ((M, l) :: (.nat, 0) :: Γ) l (M.subst Expr.natStepSb) step →
+    I.EqTmIH Γ l (M.subst Expr.zero.toSb) (.natRec M z step .zero) z
+  | ⟨_, hΓM, llen, sM, hM⟩, ⟨sΓ, hΓ, _, _, hMz, sz, hz, hztp⟩,
+    ⟨_, hΓs, _, _, hMs, sstep, hstep, hsteptp⟩ => by
+    obtain ⟨_, hΓ₁, _, _, hN₁, rfl⟩ := I.mem_ofCtx_snoc.1 hΓM
+    obtain ⟨_, hΓM₂, _, _, hM₂, rfl⟩ := I.mem_ofCtx_snoc.1 hΓs
+    cases Part.mem_unique hΓ₁ hΓ
+    cases Part.mem_unique hΓM₂ hΓM
+    cases Part.mem_unique hM₂ hM
+    obtain ⟨_, hNeq₁⟩ := I.mem_ofType_nat.1 hN₁; simp at hNeq₁; subst hNeq₁
+    have hzero : s.zero ∈ I.ofTerm sΓ 0 .zero := by dsimp only [ofTerm]; simp_part
+    cases Part.mem_unique hMz (I.mem_ofType_toSb (by omega) hzero NatSeq.zero_tp hM)
+    cases Part.mem_unique hMs (I.mem_ofType_natStepSb llen hM)
+    refine ⟨_, hΓ, llen, _, hMz, sz, ?_, hz, hztp⟩
+    dsimp only [ofTerm]; simp_part
+    exact ⟨_, hM, _, hz, hztp, _, hstep, hsteptp, _, rfl, NatSeq.zero_tp,
+      (NatSeq.natRec_zero ..).symm⟩
+
+theorem EqTmIH.natRec_succ {Γ M z step n l} :
+    I.WfTpIH ((.nat, 0) :: Γ) l M →
+    I.WfTmIH Γ l (M.subst Expr.zero.toSb) z →
+    I.WfTmIH ((M, l) :: (.nat, 0) :: Γ) l (M.subst Expr.natStepSb) step →
+    I.WfTmIH Γ 0 .nat n →
+    I.EqTmIH Γ l (M.subst (Expr.succ n).toSb)
+      (.natRec M z step (.succ n)) (step.subst (Expr.snoc n.toSb (.natRec M z step n)))
+  | ⟨_, hΓM, llen, sM, hM⟩, ⟨sΓ, hΓz, _, _, hMz, sz, hz, hztp⟩,
+    ⟨_, hΓs, _, _, hMs, sstep, hstep, hsteptp⟩, ⟨_, hΓ, _, _, hN, sn, hn, hntp⟩ => by
+    obtain ⟨_, hΓ₁, _, _, hN₁, rfl⟩ := I.mem_ofCtx_snoc.1 hΓM
+    obtain ⟨_, hΓM₂, _, _, hM₂, rfl⟩ := I.mem_ofCtx_snoc.1 hΓs
+    cases Part.mem_unique hΓ₁ hΓz
+    cases Part.mem_unique hΓ hΓz
+    cases Part.mem_unique hΓM₂ hΓM
+    cases Part.mem_unique hM₂ hM
+    obtain ⟨_, hNeq⟩ := I.mem_ofType_nat.1 hN; simp at hNeq; subst hNeq
+    obtain ⟨_, hNeq₁⟩ := I.mem_ofType_nat.1 hN₁; simp at hNeq₁; subst hNeq₁
+    have hzero : s.zero ∈ I.ofTerm sΓ 0 .zero := by dsimp only [ofTerm]; simp_part
+    cases Part.mem_unique hMz (I.mem_ofType_toSb (by omega) hzero NatSeq.zero_tp hM)
+    cases Part.mem_unique hMs (I.mem_ofType_natStepSb llen hM)
+    have hsucc : s.succ sn hntp ∈ I.ofTerm sΓ 0 (.succ n) := by
+      dsimp only [ofTerm]; simp_part; exact ⟨_, hn, hntp, rfl⟩
+    have hMsn := I.mem_ofType_toSb (by omega) hsucc (NatSeq.succ_tp sn hntp) hM
+    have hrec_mem : s.natRec l llen sM sz hztp sstep hsteptp sn hntp ∈
+        I.ofTerm sΓ l (.natRec M z step n) llen := by
+      dsimp only [ofTerm]; simp_part
+      exact ⟨_, hM, _, hz, hztp, _, hstep, hsteptp, _, hn, hntp, rfl⟩
+    let hcsb1 : I.CSb sΓ (sΓ.snoc (by get_elem_tactic) s.nat) (s[0].sec s.nat sn hntp) true :=
+      CSb.snoc' (.id sΓ) (by get_elem_tactic) s.nat n (by simp) (by simpa using hntp) hn
+    let hcsb2 : I.CSb sΓ ((sΓ.snoc (by get_elem_tactic) s.nat).snoc llen sM)
+        (s[l].substCons (s[0].sec s.nat sn hntp) sM
+          (s.natRec l llen sM sz hztp sstep hsteptp sn hntp)
+          (NatSeq.natRec_tp sM sz hztp sstep hsteptp sn hntp)) true :=
+      .snoc' hcsb1 llen sM (.natRec M z step n) (by simp)
+        (NatSeq.natRec_tp sM sz hztp sstep hsteptp sn hntp) hrec_mem
+    have hto : hcsb2.toSb = Expr.snoc n.toSb (.natRec M z step n) := by
+      ext i; cases i with
+      | zero => rfl
+      | succ j => cases j <;> rfl
+    have hstep_sub := (I.mem_ofType_ofTerm_subst llen hcsb2 hto).2 hstep
+    refine ⟨_, hΓ, llen, _, hMsn,
+      s.natRec l llen sM sz hztp sstep hsteptp (s.succ sn hntp) (NatSeq.succ_tp sn hntp),
+      ?_, ?_, NatSeq.natRec_tp ..⟩
+    · dsimp only [ofTerm]; simp_part
+      exact ⟨_, hM, _, hz, hztp, _, hstep, hsteptp, _, ⟨_, hn, hntp, rfl⟩, NatSeq.succ_tp sn hntp, rfl⟩
+    · exact Eq.subst
+        (motive := fun t => t ∈ I.ofTerm sΓ l (Expr.subst (Expr.snoc n.toSb (.natRec M z step n)) step) llen)
+        (NatSeq.natRec_succ sM sz hztp sstep hsteptp sn hntp).symm hstep_sub
 
 theorem EqTpIH.pi {Γ A A' B B' l l'} :
     I.EqTpIH Γ l A A' → I.EqTpIH ((A, l) :: Γ) l' B B' →
@@ -1509,6 +1745,7 @@ theorem ofType_ofTerm_sound :
   case empty => exact fun _ => .empty
   case unit => exact fun _ => .unit
   case bool => exact fun _ => .bool
+  case nat => exact fun _ => .nat
 
   case cong_pi' => exact fun _ _ _ _ _ _ => .pi
   case cong_sigma' => exact fun _ _ _ _ _ _ => .sigma
@@ -1537,6 +1774,10 @@ theorem ofType_ofTerm_sound :
   case bfalse => exact fun _ => .bfalse
   case boolRec' => exact fun _ _ _ _ h1 h2 h3 h4 =>
     (EqTmIH.boolRec h1.refl h2.refl h3.refl h4.refl).left
+  case zero => exact fun _ => .zero
+  case succ => exact fun _ h1 => h1.refl.succ.left
+  case natRec' => exact fun _ _ _ _ h1 h2 h3 h4 =>
+    (EqTmIH.natRec h1.refl h2.refl h3.refl h4.refl).left
   case conv => exact fun _ _ h1 h2 => (h1.refl.conv h2).left
 
   case cong_lam' => exact fun _ _ _ _ _ _ => .lam
@@ -1550,6 +1791,8 @@ theorem ofType_ofTerm_sound :
   case cong_emptyRec' => exact fun _ _ => .emptyRec
   case cong_unitRec' => exact fun _ _ _ => .unitRec
   case cong_boolRec' => exact fun _ _ _ _ => .boolRec
+  case cong_succ => exact fun _ => .succ
+  case cong_natRec' => exact fun _ _ _ _ _ _ => .natRec
   case app_lam' => exact fun _ _ _ _ _ _ => .app_lam
   case fst_pair' => exact fun _ _ _ _ _ h1 h2 h3 => (EqTmIH.fst_snd_pair h1 h2 h3).1
   case snd_pair' => exact fun _ _ _ _ _ h1 h2 h3 => (EqTmIH.fst_snd_pair h1 h2 h3).2
@@ -1557,6 +1800,8 @@ theorem ofType_ofTerm_sound :
   case unitRec_star => exact fun _ _ => .unitRec_star
   case boolRec_btrue => exact fun _ _ _ => .boolRec_btrue
   case boolRec_bfalse => exact fun _ _ _ => .boolRec_bfalse
+  case natRec_zero => exact fun _ _ _ => .natRec_zero
+  case natRec_succ => exact fun _ _ _ _ => .natRec_succ
   case lam_app' => exact fun _ _ _ _ _ => .lam_app
   case pair_fst_snd' => exact fun _ _ _ _ _ => .pair_fst_snd
   case code_el => exact fun _ => .code_el
@@ -1745,6 +1990,24 @@ theorem ofType_ofTerm_of_ax_le {I J : Interpretation χ s}
     rcases h with ⟨M', hM', t', ht', t_tp, f', hf', f_tp, b', hb', b_tp, rfl⟩
     exact ⟨M', ihM.1 _ _ _ _ hM', t', iht.2 _ _ _ _ ht', t_tp,
       f', ihf.2 _ _ _ _ hf', f_tp, b', ihb.2 _ _ _ _ hb', b_tp, rfl⟩
+  | nat =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h ⊢; exact h,
+      fun _ _ _ _ h => by simp [ofTerm] at h⟩
+  | zero =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h,
+      fun _ _ _ _ h => by simp [ofTerm] at h ⊢; exact h⟩
+  | succ n ihn =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    dsimp only [ofTerm] at h ⊢; simp_part at h ⊢
+    rcases h with ⟨rfl, h⟩; simp at h ⊢
+    rcases h with ⟨n', hn', n_tp, rfl⟩
+    exact ⟨n', ihn.2 _ _ _ _ hn', n_tp, rfl⟩
+  | natRec M z step n ihM ihz ihs ihn =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    dsimp only [ofTerm] at h ⊢; simp_part at h ⊢
+    rcases h with ⟨M', hM', z', hz', z_tp, s', hs', s_tp, n', hn', n_tp, rfl⟩
+    exact ⟨M', ihM.1 _ _ _ _ hM', z', ihz.2 _ _ _ _ hz', z_tp,
+      s', ihs.2 _ _ _ _ hs', s_tp, n', ihn.2 _ _ _ _ hn', n_tp, rfl⟩
 
 omit Iwf in
 theorem ofType_of_ax_le {I J : Interpretation χ s}

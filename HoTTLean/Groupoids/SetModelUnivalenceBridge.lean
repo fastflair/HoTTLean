@@ -2,6 +2,7 @@ module
 
 public import HoTTLean.Groupoids.SetModelUnivalence
 public import HoTTLean.Groupoids.SetModelFiniteTypes
+public import HoTTLean.Groupoids.SetModelNatType
 public import HoTTLean.Groupoids.SetUnivalenceRefutation
 
 /-! # Syntactic-to-Semantic Bridge for `HoTT0.setUv₀₀` in `SetModel.uHomSeq`

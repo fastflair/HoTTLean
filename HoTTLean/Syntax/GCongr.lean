@@ -209,6 +209,8 @@ attribute [gcongr] EqTm.cong_idRec
 attribute [gcongr] EqTm.cong_emptyRec'
 attribute [gcongr] EqTm.cong_unitRec'
 attribute [gcongr] EqTm.cong_boolRec'
+attribute [gcongr] EqTm.cong_succ
+attribute [gcongr] EqTm.cong_natRec'
 
 /-! ## Lemmas for substitution -/
 

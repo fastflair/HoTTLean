@@ -88,10 +88,12 @@ theorem upr_unit : WfRen Δ ξ Γ → WfRen ((.unit, 0) :: Δ) (Expr.upr ξ) ((.
   fun h => by simpa [Expr.rename] using upr (A := .unit) (l := 0) h
 theorem upr_bool : WfRen Δ ξ Γ → WfRen ((.bool, 0) :: Δ) (Expr.upr ξ) ((.bool, 0) :: Γ) :=
   fun h => by simpa [Expr.rename] using upr (A := .bool) (l := 0) h
+theorem upr_nat : WfRen Δ ξ Γ → WfRen ((.nat, 0) :: Δ) (Expr.upr ξ) ((.nat, 0) :: Γ) :=
+  fun h => by simpa [Expr.rename] using upr (A := .nat) (l := 0) h
 
 end WfRen
 
-attribute [local grind ←] WfCtx.snoc WfRen.upr WfRen.upr_empty WfRen.upr_unit WfRen.upr_bool in
+attribute [local grind ←] WfCtx.snoc WfRen.upr WfRen.upr_empty WfRen.upr_unit WfRen.upr_bool WfRen.upr_nat in
 theorem rename_all :
     (∀ {Γ l A}, E ∣ Γ ⊢[l] A →
       ∀ {Δ ξ}, WfCtx E Δ → WfRen Δ ξ Γ → E ∣ Δ ⊢[l] A.rename ξ) ∧
@@ -179,6 +181,27 @@ theorem rename_all :
   case unitRec_star => grind [EqTm.unitRec_star, WfTp.unit]
   case boolRec_btrue => grind [EqTm.boolRec_btrue, WfTp.bool]
   case boolRec_bfalse => grind [EqTm.boolRec_bfalse, WfTp.bool]
+  case natRec' =>
+    rename_i ihM ihs ihn _ _ hΔ hξ ihz
+    have hM := ihM (hΔ.snoc (.nat hΔ)) hξ.upr_nat
+    have hs := ihs ((hΔ.snoc (.nat hΔ)).snoc hM) hξ.upr_nat.upr
+    exact WfTm.natRec' hM (ihz hΔ hξ) (autosubst% hs) (ihn hΔ hξ)
+  case cong_natRec' =>
+    rename_i ihM ihM' ihs ihn _ _ hΔ hξ ihz
+    have hM := ihM (hΔ.snoc (.nat hΔ)) hξ.upr_nat
+    have hs := ihs ((hΔ.snoc (.nat hΔ)).snoc hM) hξ.upr_nat.upr
+    exact EqTm.cong_natRec' hM (ihM' (hΔ.snoc (.nat hΔ)) hξ.upr_nat) (ihz hΔ hξ) (autosubst% hs) (ihn hΔ hξ)
+  case natRec_zero =>
+    rename_i ihM ihs _ _ hΔ hξ ihz
+    have hM := ihM (hΔ.snoc (.nat hΔ)) hξ.upr_nat
+    have hs := ihs ((hΔ.snoc (.nat hΔ)).snoc hM) hξ.upr_nat.upr
+    exact EqTm.natRec_zero hM (ihz hΔ hξ) (autosubst% hs)
+  case natRec_succ =>
+    rename_i ihM ihs ihn _ _ hΔ hξ ihz
+    have hM := ihM (hΔ.snoc (.nat hΔ)) hξ.upr_nat
+    have hs := ihs ((hΔ.snoc (.nat hΔ)).snoc hM) hξ.upr_nat.upr
+    have h := EqTm.natRec_succ hM (ihz hΔ hξ) (autosubst% hs) (ihn hΔ hξ)
+    exact autosubst% h
   -- Run automation last to save on failed solution attempts.
   grind_cases
 
@@ -389,6 +412,10 @@ theorem wfSb_up_bool (h : WfSb E Δ σ Γ) :
     WfSb E ((.bool, 0) :: Δ) (Expr.up σ) ((.bool, 0) :: Γ) :=
   wfSb_up h (.bool h.wf_cod) (.bool h.wf_dom)
 
+theorem wfSb_up_nat (h : WfSb E Δ σ Γ) :
+    WfSb E ((.nat, 0) :: Δ) (Expr.up σ) ((.nat, 0) :: Γ) :=
+  wfSb_up h (.nat h.wf_cod) (.nat h.wf_dom)
+
 theorem eqSb_up_empty (h : EqSb E Δ σ σ' Γ) :
     EqSb E ((.empty, 0) :: Δ) (Expr.up σ) (Expr.up σ') ((.empty, 0) :: Γ) :=
   eqSb_up h (.empty h.wf_cod) (.empty h.wf_dom) (.empty h.wf_dom) (.refl_tp (.empty h.wf_dom))
@@ -401,8 +428,13 @@ theorem eqSb_up_bool (h : EqSb E Δ σ σ' Γ) :
     EqSb E ((.bool, 0) :: Δ) (Expr.up σ) (Expr.up σ') ((.bool, 0) :: Γ) :=
   eqSb_up h (.bool h.wf_cod) (.bool h.wf_dom) (.bool h.wf_dom) (.refl_tp (.bool h.wf_dom))
 
+theorem eqSb_up_nat (h : EqSb E Δ σ σ' Γ) :
+    EqSb E ((.nat, 0) :: Δ) (Expr.up σ) (Expr.up σ') ((.nat, 0) :: Γ) :=
+  eqSb_up h (.nat h.wf_cod) (.nat h.wf_dom) (.nat h.wf_dom) (.refl_tp (.nat h.wf_dom))
+
 attribute [local grind ←] WfCtx.snoc eqSb_up wfSb_up
-  wfSb_up_empty wfSb_up_unit wfSb_up_bool eqSb_up_empty eqSb_up_unit eqSb_up_bool in
+  wfSb_up_empty wfSb_up_unit wfSb_up_bool wfSb_up_nat
+  eqSb_up_empty eqSb_up_unit eqSb_up_bool eqSb_up_nat in
 attribute [local grind →] EqSb.wf_left EqSb.wf_right in
 attribute [local grind .] -- TODO: fwd or bwd for properties of equality?
   EqTp.refl_tp EqTp.symm_tp EqTp.trans_tp
@@ -442,6 +474,7 @@ theorem subst_all :
   case empty => grind [WfSb.wf_dom, EqSb.wf_dom, WfTp.empty]
   case unit => grind [WfSb.wf_dom, EqSb.wf_dom, WfTp.unit]
   case bool => grind [WfSb.wf_dom, EqSb.wf_dom, WfTp.bool]
+  case nat => grind [WfSb.wf_dom, EqSb.wf_dom, WfTp.nat]
   case symm_tp => grind [EqSb.symm]
   case lam' => grind [WfTm.lam', EqTm.cong_lam']
   case app' ihA _ _ _ =>
@@ -494,10 +527,33 @@ theorem subst_all :
   case btrue => grind [WfSb.wf_dom, EqSb.wf_dom, WfTm.btrue]
   case bfalse => grind [WfSb.wf_dom, EqSb.wf_dom, WfTm.bfalse]
   case boolRec' => grind [WfTp.bool, WfTm.boolRec', EqTm.cong_boolRec', WfSb.wf_dom, EqSb.wf_dom]
+  case zero => grind [WfSb.wf_dom, EqSb.wf_dom, WfTm.zero]
+  case succ => grind [WfTm.succ, EqTm.cong_succ]
+  case natRec' =>
+    rename_i hM _ _ _ ihM ihs ihn ihz
+    constructor
+    · introv σ
+      have hMσ := ihM.1 (wfSb_up_nat σ)
+      have hsσ := ihs.1 (wfSb_up (wfSb_up_nat σ) hM hMσ)
+      exact WfTm.natRec' hMσ (ihz.1 σ) (autosubst% hsσ) (ihn.1 σ)
+    · introv σσ'
+      have hMσ := ihM.1 (wfSb_up_nat σσ'.wf_left)
+      have hMσ' := ihM.1 (wfSb_up_nat σσ'.wf_right)
+      have hM_eq := ihM.2 (eqSb_up_nat σσ')
+      have hs_eq := ihs.2 (eqSb_up (eqSb_up_nat σσ') hM hMσ hMσ' hM_eq)
+      exact EqTm.cong_natRec' hMσ hM_eq (ihz.2 σσ') (autosubst% hs_eq) (ihn.2 σσ')
   case conv => grind [WfTm.conv, EqTm.conv_eq]
   case cong_emptyRec' => grind [WfTp.empty, EqTm.cong_emptyRec', WfSb.wf_dom, EqSb.wf_dom]
   case cong_unitRec' => grind [WfTp.unit, EqTm.cong_unitRec', WfSb.wf_dom, EqSb.wf_dom]
   case cong_boolRec' => grind [WfTp.bool, EqTm.cong_boolRec', WfSb.wf_dom, EqSb.wf_dom]
+  case cong_succ => grind [EqTm.cong_succ]
+  case cong_natRec' =>
+    rename_i hM _ _ _ _ ihM ihMeq ihs ihn _ _ _ σσ' ihz
+    have hMσ := ihM.1 (wfSb_up_nat σσ'.wf_left)
+    have hMσ' := ihM.1 (wfSb_up_nat σσ'.wf_right)
+    have hM_eq := ihMeq (eqSb_up_nat σσ')
+    have hs_eq := ihs (eqSb_up (eqSb_up_nat σσ') hM hMσ hMσ' (ihM.2 (eqSb_up_nat σσ')))
+    exact EqTm.cong_natRec' hMσ hM_eq (ihz σσ') (autosubst% hs_eq) (ihn σσ')
   case cong_idRec' A t _ _ _ _ _ ihA iht ihtt' ihC _ _ _ _ _ σσ' _ =>
     -- Note: copy-pasted from above.
     have σ := σσ'.wf_left
@@ -570,6 +626,45 @@ theorem subst_all :
     apply (EqTm.boolRec_bfalse (ihM.1 (wfSb_up_bool σ)) (iht.1 σ) (ihf.1 σ)).trans_tm' ?_ (ihf.2 σσ')
     have := ihM.1 (wfSb_snoc σ (.bool σ.wf_cod) (.bool σ.wf_dom) (.bfalse σ.wf_dom))
     exact autosubst% this
+  case natRec_zero =>
+    rename_i hM _ _ ihM ihs _ _ _ σσ' ihz
+    have σl := σσ'.wf_left
+    have hMσ := ihM.1 (wfSb_up_nat σl)
+    have hsσ := ihs.1 (wfSb_up (wfSb_up_nat σl) hM hMσ)
+    apply (EqTm.natRec_zero hMσ (ihz.1 σl) (autosubst% hsσ)).trans_tm' ?_ (ihz.2 σσ')
+    have := ihM.1 (wfSb_snoc σl (.nat σl.wf_cod) (.nat σl.wf_dom) (.zero σl.wf_dom))
+    exact autosubst% this
+  case natRec_succ =>
+    rename_i Γ M z s n l hM _ _ _ ihM ihs ihn Δ σ σ' σσ' ihz
+    have σl := σσ'.wf_left
+    have σr := σσ'.wf_right
+    have hMσ := ihM.1 (wfSb_up_nat σl)
+    have hMσ' := ihM.1 (wfSb_up_nat σr)
+    have hM_eq := ihM.2 (eqSb_up_nat σσ')
+    have hsσ := ihs.1 (wfSb_up (wfSb_up_nat σl) hM hMσ)
+    have hsσ' := ihs.1 (wfSb_up (wfSb_up_nat σr) hM hMσ')
+    have hstep := EqTm.natRec_succ hMσ (ihz.1 σl) (autosubst% hsσ) (ihn.1 σl)
+    have hsnoc_eq : EqSb E Δ (Expr.snoc (Expr.snoc σ (n.subst σ))
+        (.natRec (M.subst (Expr.up σ)) (z.subst σ) (s.subst (Expr.up (Expr.up σ))) (n.subst σ)))
+        (Expr.snoc (Expr.snoc σ' (n.subst σ'))
+        (.natRec (M.subst (Expr.up σ')) (z.subst σ') (s.subst (Expr.up (Expr.up σ'))) (n.subst σ')))
+        ((M, l) :: (.nat, 0) :: Γ) := by
+      have hn_eq : EqSb E Δ (Expr.snoc σ (n.subst σ)) (Expr.snoc σ' (n.subst σ')) ((.nat, 0) :: Γ) :=
+        eqSb_snoc σσ' (.nat σl.wf_cod) (.nat σl.wf_dom) (.nat σl.wf_dom) (.refl_tp (.nat σl.wf_dom))
+          (ihn.1 σl) (ihn.1 σr) (ihn.2 σσ')
+      have hrec_l := WfTm.natRec' hMσ (ihz.1 σl) (autosubst% hsσ) (ihn.1 σl)
+      have hrec_r := WfTm.natRec' hMσ' (ihz.1 σr) (autosubst% hsσ') (ihn.1 σr)
+      have hrec_eq := EqTm.cong_natRec' hMσ hM_eq (ihz.2 σσ')
+        (autosubst% (ihs.2 (eqSb_up (eqSb_up_nat σσ') hM hMσ hMσ' hM_eq))) (ihn.2 σσ')
+      have hMl := ihM.1 hn_eq.wf_left
+      have hMr := ihM.1 hn_eq.wf_right
+      have hMeq := ihM.2 hn_eq
+      exact eqSb_snoc hn_eq hM hMl hMr hMeq (autosubst% hrec_l) (autosubst% hrec_r) (autosubst% hrec_eq)
+    have htp : E ∣ Δ ⊢[l] (M.subst (Expr.up σ)).subst (Expr.succ (n.subst σ)).toSb := by
+      have := ihM.1 (wfSb_snoc σl (.nat σl.wf_cod) (.nat σl.wf_dom) (.succ (ihn.1 σl)))
+      exact autosubst% this
+    have hs_eq := ihs.2 hsnoc_eq
+    exact hstep.trans_tm' htp (autosubst% hs_eq)
   case code_el iha _ _ _ eq =>
     have aσ' := iha.1 eq.wf_right
     have := aσ'.le_univMax

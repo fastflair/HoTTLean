@@ -22,6 +22,8 @@ structure Caches where
   forceClos₂Tp : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq × ExprStructEq) (Expr × Expr) := {}
   evalClosTm : Std.HashMap (ExprStructEq × ExprStructEq) (Expr × Expr) := {}
   forceClosTm : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq) (Expr × Expr) := {}
+  evalClos₂Tm : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq) (Expr × Expr) := {}
+  forceClos₂Tm : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq × ExprStructEq) (Expr × Expr) := {}
   evalEl : Std.HashMap (ExprStructEq) (Expr × Expr) := {}
   evalApp : Std.HashMap (ExprStructEq × ExprStructEq) (Expr × Expr) := {}
   evalFst : Std.HashMap (ExprStructEq) (Expr × Expr) := {}
@@ -30,6 +32,7 @@ structure Caches where
   evalEmptyRec : Std.HashMap (ExprStructEq × ExprStructEq) (Expr × Expr) := {}
   evalUnitRec : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq) (Expr × Expr) := {}
   evalBoolRec : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq × ExprStructEq) (Expr × Expr) := {}
+  evalNatRec : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq × ExprStructEq) (Expr × Expr) := {}
 
 inductive TypecheckerM.CacheEntry
   | checkTp (vΓ l T : ExprStructEq)

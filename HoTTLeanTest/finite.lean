@@ -1,6 +1,8 @@
 import HoTTLean.Frontend.Commands
 import HoTTLean.Groupoids.FiniteTypes
+import HoTTLean.Groupoids.NatType
 import HoTTLean.Groupoids.SetModelFiniteTypes
+import HoTTLean.Groupoids.SetModelNatType
 import HoTTLean.Model.Unstructured.Interpretation
 
 /-!

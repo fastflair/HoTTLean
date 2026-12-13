@@ -2,6 +2,7 @@ module
 
 public import HoTTLean.Groupoids.SetModel
 public import HoTTLean.Groupoids.SetModelFiniteTypes
+public import HoTTLean.Groupoids.SetModelNatType
 public import HoTTLean.Groupoids.Truncated
 public import HoTTLean.Groupoids.FunextEquivBridge
 

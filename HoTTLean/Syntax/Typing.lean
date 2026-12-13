@@ -122,6 +122,10 @@ inductive WfTp : Ctx χ → Nat → Expr χ → Prop
     WfCtx Γ →
     Γ ⊢[0] .bool
 
+  | nat {Γ} :
+    WfCtx Γ →
+    Γ ⊢[0] .nat
+
 /-- The two types are equal at the specified universe level. -/
 inductive EqTp : Ctx χ → Nat → Expr χ → Expr χ → Prop
   -- Congruences
@@ -265,6 +269,21 @@ inductive WfTm : Ctx χ → Nat → Expr χ → Expr χ → Prop
     Γ ⊢[0] b : .bool →
     Γ ⊢[l] .boolRec M t f b : M.subst b.toSb
 
+  | zero {Γ} :
+    WfCtx Γ →
+    Γ ⊢[0] .zero : .nat
+
+  | succ {Γ n} :
+    Γ ⊢[0] n : .nat →
+    Γ ⊢[0] .succ n : .nat
+
+  | natRec' {Γ M z s n l} :
+    (.nat, 0) :: Γ ⊢[l] M →
+    Γ ⊢[l] z : M.subst Expr.zero.toSb →
+    (M, l) :: (.nat, 0) :: Γ ⊢[l] s : M.subst Expr.natStepSb →
+    Γ ⊢[0] n : .nat →
+    Γ ⊢[l] .natRec M z s n : M.subst n.toSb
+
   -- Conversion
   | conv {Γ A A' t l} :
     Γ ⊢[l] t : A →
@@ -350,6 +369,18 @@ inductive EqTm : Ctx χ → Nat → Expr χ → Expr χ → Expr χ → Prop
     Γ ⊢[0] b ≡ b' : .bool →
     Γ ⊢[l] .boolRec M t f b ≡ .boolRec M' t' f' b' : M.subst b.toSb
 
+  | cong_succ {Γ n n'} :
+    Γ ⊢[0] n ≡ n' : .nat →
+    Γ ⊢[0] .succ n ≡ .succ n' : .nat
+
+  | cong_natRec' {Γ M M' z z' s s' n n' l} :
+    (.nat, 0) :: Γ ⊢[l] M →
+    (.nat, 0) :: Γ ⊢[l] M ≡ M' →
+    Γ ⊢[l] z ≡ z' : M.subst Expr.zero.toSb →
+    (M, l) :: (.nat, 0) :: Γ ⊢[l] s ≡ s' : M.subst Expr.natStepSb →
+    Γ ⊢[0] n ≡ n' : .nat →
+    Γ ⊢[l] .natRec M z s n ≡ .natRec M' z' s' n' : M.subst n.toSb
+
   -- Reductions
   | app_lam' {Γ A B t u l l'} :
     Γ ⊢[l] A →
@@ -395,6 +426,20 @@ inductive EqTm : Ctx χ → Nat → Expr χ → Expr χ → Expr χ → Prop
     Γ ⊢[l] t : M.subst Expr.btrue.toSb →
     Γ ⊢[l] f : M.subst Expr.bfalse.toSb →
     Γ ⊢[l] .boolRec M t f .bfalse ≡ f : M.subst Expr.bfalse.toSb
+
+  | natRec_zero {Γ M z s l} :
+    (.nat, 0) :: Γ ⊢[l] M →
+    Γ ⊢[l] z : M.subst Expr.zero.toSb →
+    (M, l) :: (.nat, 0) :: Γ ⊢[l] s : M.subst Expr.natStepSb →
+    Γ ⊢[l] .natRec M z s .zero ≡ z : M.subst Expr.zero.toSb
+
+  | natRec_succ {Γ M z s n l} :
+    (.nat, 0) :: Γ ⊢[l] M →
+    Γ ⊢[l] z : M.subst Expr.zero.toSb →
+    (M, l) :: (.nat, 0) :: Γ ⊢[l] s : M.subst Expr.natStepSb →
+    Γ ⊢[0] n : .nat →
+    Γ ⊢[l] .natRec M z s (.succ n) ≡ s.subst (Expr.snoc n.toSb (.natRec M z s n)) :
+      M.subst (Expr.succ n).toSb
 
   -- Expansions
   | lam_app' {Γ A B f l l'} :

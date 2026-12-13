@@ -57,7 +57,7 @@ We use the term translator iff this returns `false`. -/
 def isType : Lean.Expr → Bool
   | .mdata _ e => isType e
   | .sort .. | .forallE .. => true
-  | .const ``Empty [] | .const ``Unit [] | .const ``Bool [] => true
+  | .const ``Empty [] | .const ``Unit [] | .const ``Bool [] | .const ``Nat [] => true
   | .const ``PUnit [l] => l.normalize.toNat == some 1
   | _ => false
 
@@ -78,6 +78,11 @@ def mkId {u : Level} (χ : Q(Type u)) (l : Nat) : Q(Expr $χ) :=
     .lam $l ($l + 1) (.el <| .bvar 0) <|
       .lam $l ($l + 1) (.el <| .bvar 1) <|
         .code <| .Id (.el <| .bvar 2) (.bvar 1) (.bvar 0))
+
+/-- Convert a Lean `Nat` literal to a `SynthLean.Expr` numeral. -/
+def mkNatLit : Nat → Q(Expr Lean.Name)
+  | 0 => q(.zero)
+  | k + 1 => let prev := mkNatLit k; q(.succ $prev)
 
 mutual
 /-- Completeness: if the argument is well-formed in Lean,
@@ -108,6 +113,7 @@ partial def translateAsTp (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)
   | .const ``Unit [] => return ⟨0, q(.unit)⟩
   | .const ``PUnit [_] => return ⟨0, q(.unit)⟩
   | .const ``Bool [] => return ⟨0, q(.bool)⟩
+  | .const ``Nat [] => return ⟨0, q(.nat)⟩
   | _ => throwError "internal error: should fail `isType`{indentExpr e}"
 
 partial def translateAsTm (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)) := do
@@ -247,6 +253,68 @@ partial def translateAsTm (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)
       let ⟨_, f⟩ ← translateAsTm f
       let ⟨_, b⟩ ← translateAsTm b
       return ⟨l, q(.boolRec $M $t $f $b)⟩
+    if e.isAppOfArity' ``Nat.succ 1 then
+      let #[n] := e.getAppArgs | throwError "internal error (Nat.succ)"
+      let ⟨_, n⟩ ← translateAsTm n
+      return ⟨0, q(.succ $n)⟩
+    if e.isAppOfArity' ``OfNat.ofNat 3 then
+      let #[ty, lit, _] := e.getAppArgs | throwError "internal error (OfNat.ofNat)"
+      if ty == .const ``Nat [] then
+        if let .lit (.natVal n) := lit then
+          return ⟨0, mkNatLit n⟩
+    if e.isAppOfArity' ``Nat.rec 4 then
+      -- Lean's `Nat.rec` takes `(motive) (zero : motive 0) (succ : (k : Nat) → motive k → motive (k + 1)) (t : Nat)`.
+      let #[M, z, s, n] := e.getAppArgs | throwError "internal error (Nat.rec)"
+      let ⟨l, M⟩ ← match M with
+        | .lam nm ty body bi =>
+          withLocalDecl nm bi ty fun x => withBinder x <| translateAsTp (body.instantiate1 x)
+        | _ =>
+          withLocalDeclD `x (.const ``Nat []) fun x => withBinder x <| translateAsTp (.app M x)
+      let ⟨_, z⟩ ← translateAsTm z
+      let ⟨_, s⟩ ← match s with
+        | .lam nm₁ ty₁ (.lam nm₂ ty₂ body bi₂) bi₁ =>
+          withLocalDecl nm₁ bi₁ ty₁ fun k =>
+            withBinder k <|
+              withLocalDecl nm₂ bi₂ (ty₂.instantiate1 k) fun ih =>
+                withBinder ih <| translateAsTm (body.instantiateRev #[k, ih])
+        | .lam nm₁ ty₁ body bi₁ =>
+          withLocalDecl nm₁ bi₁ ty₁ fun k =>
+            withBinder k <| do
+              let body' := body.instantiate1 k
+              let ihTy ← match ← inferType body' with
+                | .forallE _ dom _ _ => pure dom
+                | _ => pure (.app (e.getAppArgs[0]!) k)
+              withLocalDeclD `ih ihTy fun ih =>
+                withBinder ih <| translateAsTm (.app body' ih)
+        | _ =>
+          withLocalDeclD `k (.const ``Nat []) fun k =>
+            withBinder k <|
+              withLocalDeclD `ih (.app (e.getAppArgs[0]!) k) fun ih =>
+                withBinder ih <| translateAsTm (.app (.app s k) ih)
+      let ⟨_, n⟩ ← translateAsTm n
+      return ⟨l, q(.natRec $M $z $s $n)⟩
+    if e.isAppOfArity' ``Nat.casesOn 4 then
+      -- Lean's `Nat.casesOn` takes `(motive) (t : Nat) (zero : motive 0) (succ : (k : Nat) → motive (k + 1))`.
+      let #[M, n, z, s] := e.getAppArgs | throwError "internal error (Nat.casesOn)"
+      let ⟨l, M⟩ ← match M with
+        | .lam nm ty body bi =>
+          withLocalDecl nm bi ty fun x => withBinder x <| translateAsTp (body.instantiate1 x)
+        | _ =>
+          withLocalDeclD `x (.const ``Nat []) fun x => withBinder x <| translateAsTp (.app M x)
+      let ⟨_, z⟩ ← translateAsTm z
+      let ⟨_, s⟩ ← match s with
+        | .lam nm₁ ty₁ body bi₁ =>
+          withLocalDecl nm₁ bi₁ ty₁ fun k =>
+            withBinder k <|
+              withLocalDeclD `ih (.app (e.getAppArgs[0]!) k) fun ih =>
+                withBinder ih <| translateAsTm (body.instantiate1 k)
+        | _ =>
+          withLocalDeclD `k (.const ``Nat []) fun k =>
+            withBinder k <|
+              withLocalDeclD `ih (.app (e.getAppArgs[0]!) k) fun ih =>
+                withBinder ih <| translateAsTm (.app s k)
+      let ⟨_, n⟩ ← translateAsTm n
+      return ⟨l, q(.natRec $M $z $s $n)⟩
     let fnTp ← inferType fn
     let ⟨_, fn⟩ ← translateAsTm fn
     let ⟨l, arg⟩ ← translateAsTm arg
@@ -278,6 +346,10 @@ partial def translateAsTm (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)
     return ⟨0, q(.btrue)⟩
   | .const ``Bool.false [] =>
     return ⟨0, q(.bfalse)⟩
+  | .const ``Nat.zero [] =>
+    return ⟨0, q(.zero)⟩
+  | .lit (.natVal n) =>
+    return ⟨0, mkNatLit n⟩
   | .const nm [] =>
     let eTp ← inferType e
     let .sort l ← inferType eTp | throwError "internal error (sort)"

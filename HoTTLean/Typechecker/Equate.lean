@@ -113,6 +113,13 @@ partial def equateTp (d : Q(Nat)) (vT' vU' : Q(Val $χ)) :
       obtain ⟨_, eq'⟩ := vU.inv_bool
       exact eq.trans_tp eq'.symm_tp
     )
+  | ~q(.nat), ~q(.nat) =>
+    return q(by as_aux_lemma =>
+      introv _ vT vU
+      obtain ⟨rfl, eq⟩ := vT.inv_nat
+      obtain ⟨_, eq'⟩ := vU.inv_nat
+      exact eq.trans_tp eq'.symm_tp
+    )
   | vT, vU =>
     throwError "cannot prove normal types are equal\
         {Lean.indentExpr vT |>.nest 2}\
@@ -239,6 +246,22 @@ partial def equateTm (d : Q(Nat)) (vT vt vu : Q(Val $χ)) :
         obtain ⟨rfl, eqt, _⟩ := vt.inv_bfalse
         obtain ⟨_, eqt', _⟩ := vu.inv_bfalse
         exact eqt.trans_tm eqt'.symm_tm
+      )
+    | ~q(.nat), ~q(.zero), ~q(.zero) =>
+      return q(by as_aux_lemma =>
+        introv _ _ vt vu
+        obtain ⟨rfl, eqt, _⟩ := vt.inv_zero
+        obtain ⟨_, eqt', _⟩ := vu.inv_zero
+        exact eqt.trans_tm eqt'.symm_tm
+      )
+    | ~q(.nat), ~q(.succ $vn), ~q(.succ $vm) => do
+      let eq ← equateTm q($d) q(.nat) q($vn) q($vm)
+      return q(by as_aux_lemma =>
+        introv deq _ vt vu
+        obtain ⟨_, rfl, vn, eqt, eqC⟩ := vt.inv_succ
+        obtain ⟨_, _, vm, eqt', _⟩ := vu.inv_succ
+        have eq := $eq deq (.nat eqt.wf_ctx) vn vm
+        exact eqt.trans_tm ((EqTm.cong_succ eq).conv_eq eqC.symm_tp) |>.trans_tm eqt'.symm_tm
       )
     | vT, ~q(.neut $nt _), ~q(.neut $nu _) => do
       let eq ← equateNeutTm q($d) q($nt) q($nu)
@@ -455,6 +478,49 @@ partial def equateNeutTm (d : Q(Nat)) (nt nu : Q(Neut $χ)) :
         have feq := $feq deq Mf vf
           (vf'.conv_tp (Meq.symm_tp.subst (WfSb.toSb (.bfalse eq.wf_ctx))))
         exact EqTm.cong_boolRec' Meq teq feq beq
+    )
+  | ~q(.natRec $cM $vz $cs $nn), ~q(.natRec $cM' $vz' $cs' $nn') => do
+    let neq ← equateNeutTm q($d) q($nn) q($nn')
+    let ⟨Mx, Mxpost⟩ ← forceClosTp q($d) q((.nat : Val $χ)) q($cM)
+    let ⟨Mx', Mxpost'⟩ ← forceClosTp q($d) q((.nat : Val $χ)) q($cM')
+    let Meq ← equateTp q($d + 1) q($Mx) q($Mx')
+    let ⟨Mz, Mzpost⟩ ← evalClosTp q($cM) q((.zero : Val $χ))
+    let zeq ← equateTm q($d) q($Mz) q($vz) q($vz')
+    let ⟨Msx, Msxpost⟩ ← evalClosTp q($cM) q(.succ (.neut (.bvar $d) .nat))
+    let ⟨sx, sxpost⟩ ← forceClos₂Tm q($d) q((.nat : Val $χ)) q($Mx) q($cs)
+    let ⟨sx', sxpost'⟩ ← forceClos₂Tm q($d) q((.nat : Val $χ)) q($Mx') q($cs')
+    let seq ← equateTm q($d + 2) q($Msx) q($sx) q($sx')
+    return q(by as_aux_lemma =>
+      introv deq nt nu
+      have ⟨M, _, _, _, cM, vz, cs, nn, eqt, eq⟩ := nt.inv_natRec
+      have ⟨_, _, _, _, cM', vz', cs', nn', eqt', eq'⟩ := nu.inv_natRec
+      have ⟨_, neq⟩ := $neq deq nn nn'
+      have Mx := $Mxpost deq (.nat eq.wf_ctx) cM
+      have Mx' := $Mxpost' deq (.nat eq.wf_ctx) cM'
+      have Meq := $Meq (by simp [deq]) Mx Mx'
+      refine have TUeq := ?_; ⟨TUeq, ?_⟩
+      · exact eq.trans_tp (Meq.subst_eq (EqSb.toSb neq)) |>.trans_tp eq'.symm_tp
+      · apply eqt.trans_tm _ |>.trans_tm (eqt'.conv_eq TUeq.symm_tp).symm_tm
+        apply EqTm.conv_eq _ eq.symm_tp
+        have Mz := $Mzpost cM (.zero eq.wf_ctx)
+        have zeq := $zeq deq Mz vz
+          (vz'.conv_tp (Meq.symm_tp.subst (WfSb.toSb (.zero eq.wf_ctx))))
+        have ΓNM := (eq.wf_ctx.snoc (.nat eq.wf_ctx)).snoc Mx.wf_tp
+        have hstep_sb : WfSb E ((M, l) :: (.nat, 0) :: Γ) Expr.natStepSb ((.nat, 0) :: Γ) := by
+          apply WfSb.snoc
+          · exact autosubst% WfSb.ofRen ΓNM eq.wf_ctx ((WfRen.wk ..).comp (WfRen.wk ..))
+          · exact .nat eq.wf_ctx
+          · exact autosubst% (WfTm.succ (WfTm.bvar ΓNM (.succ _ (.zero ..))))
+        have xNat := NeutEqTm.bvar ΓNM (.succ _ (.zero ..))
+        simp only [List.length_cons, Nat.zero_add, Nat.add_one_sub_one, ← deq] at xNat
+        have Msx : ValEqTp E ((M, l) :: (.nat, 0) :: Γ) l $Msx (M.subst Expr.natStepSb) :=
+          autosubst% ($Msxpost (cM.wk (.nat eq.wf_ctx) |>.wk Mx.wf_tp)
+            (ValEqTm.succ (ValEqTm.neut_tm (.nat ΓNM) xNat)))
+        have sx := $sxpost deq (.nat eq.wf_ctx) Mx cs
+        have sx' := ($sxpost' deq (.nat eq.wf_ctx) Mx' cs').conv_ctx
+          ((EqCtx.refl eq.wf_ctx |>.snoc (.refl_tp (.nat eq.wf_ctx))).snoc Meq.symm_tp)
+        have seq := $seq (by simp [deq]) Msx sx (sx'.conv_tp (Meq.symm_tp.subst hstep_sb))
+        exact EqTm.cong_natRec' Mx.wf_tp Meq zeq seq neq
     )
   | nt, nu =>
     throwError "cannot prove neutral terms are equal\

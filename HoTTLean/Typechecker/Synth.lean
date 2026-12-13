@@ -218,6 +218,13 @@ partial def checkTp (vΓ : Q(TpEnv Lean.Name)) (l : Q(Nat)) (T : Q(Expr Lean.Nam
       subst_vars
       exact WfTp.bool vΓ.wf_ctx
     )
+  | ~q(.nat) => do
+    let _ ← equateNat q($l) q(0)
+    return q(by as_aux_lemma =>
+      introv vΓ
+      subst_vars
+      exact WfTp.nat vΓ.wf_ctx
+    )
   | T => throwError "expected a type, got{Lean.indentExpr T}"
 
 partial def checkTm (vΓ : Q(TpEnv Lean.Name)) (l : Q(Nat))
@@ -539,6 +546,52 @@ partial def synthTm (vΓ : Q(TpEnv Lean.Name)) (l : Q(Nat)) (t : Q(Expr Lean.Nam
       have vb := $vbpost vΓ b
       have vMb := $vMbpost (vΓ.toEnv_wf.snoc (.bool vΓ.wf_ctx) (autosubst% vb)) M
       exact ⟨_, vMb, WfTm.boolRec' M tb fb b⟩
+    )⟩
+  | ~q(.zero) => do
+    let _ ← equateNat q($l) q(0)
+    return ⟨q(.nat), q(by as_aux_lemma =>
+      introv vΓ
+      subst_vars
+      exact ⟨_, ValEqTp.nat vΓ.wf_ctx, WfTm.zero vΓ.wf_ctx⟩
+    )⟩
+  | ~q(.succ $n) => do
+    let _ ← equateNat q($l) q(0)
+    let nwf ← checkTm q($vΓ) q(0) q(.nat) q($n)
+    return ⟨q(.nat), q(by as_aux_lemma =>
+      introv vΓ
+      subst_vars
+      have n := $nwf vΓ (.nat vΓ.wf_ctx)
+      exact ⟨_, ValEqTp.nat vΓ.wf_ctx, WfTm.succ n⟩
+    )⟩
+  | ~q(.natRec $M $zb $sb $n) => do
+    let Mwf ← checkTp q((.nat, 0) :: $vΓ) q($l) q($M)
+    let ⟨vMz, vMzpost⟩ ← evalTp q(.zero :: ($vΓ).toEnv) q($M)
+    let zwf ← checkTm q($vΓ) q($l) q($vMz) q($zb)
+    let ⟨vMx, vMxpost⟩ ← evalTpId q((.nat, 0) :: $vΓ) q($M)
+    let ⟨vMsx, vMsxpost⟩ ← evalTp q(.succ (.neut (.bvar ($vΓ).length) .nat) :: ($vΓ).toEnv) q($M)
+    let swf ← checkTm q(($vMx, $l) :: (.nat, 0) :: $vΓ) q($l) q($vMsx) q($sb)
+    let nwf ← checkTm q($vΓ) q(0) q(.nat) q($n)
+    let ⟨vn, vnpost⟩ ← evalTmId q($vΓ) q($n)
+    let ⟨vMn, vMnpost⟩ ← evalTp q($vn :: ($vΓ).toEnv) q($M)
+    return ⟨vMn, q(by as_aux_lemma =>
+      introv vΓ
+      simp +zetaDelta only
+      have M := $Mwf (vΓ.snoc (.nat vΓ.wf_ctx))
+      have vMz := $vMzpost (vΓ.toEnv_wf.snoc (.nat vΓ.wf_ctx) (.zero vΓ.wf_ctx)) M
+      have zb := $zwf vΓ vMz
+      have vMx := $vMxpost (vΓ.snoc (.nat vΓ.wf_ctx)) M
+      have vΓNM := (vΓ.snoc (.nat vΓ.wf_ctx)).snoc vMx
+      have ΓNM := vΓNM.wf_ctx
+      have xNat := NeutEqTm.bvar ΓNM (.succ _ (.zero ..))
+      simp only [List.length_cons, Nat.zero_add, Nat.add_one_sub_one, ← vΓ.length_eq] at xNat
+      have vMsx := $vMsxpost
+        ((vΓ.toEnv_wf.wk (.nat vΓ.wf_ctx) |>.wk M).snoc (.nat vΓ.wf_ctx)
+          (ValEqTm.succ (ValEqTm.neut_tm (.nat ΓNM) (autosubst% xNat)))) M
+      have sb := $swf vΓNM (autosubst% vMsx)
+      have n := $nwf vΓ (.nat vΓ.wf_ctx)
+      have vn := $vnpost vΓ n
+      have vMn := $vMnpost (vΓ.toEnv_wf.snoc (.nat vΓ.wf_ctx) (autosubst% vn)) M
+      exact ⟨_, vMn, WfTm.natRec' M zb sb n⟩
     )⟩
   | t =>
     throwError "expected a term, got{Lean.indentExpr t}"

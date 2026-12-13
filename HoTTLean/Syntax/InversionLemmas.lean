@@ -63,6 +63,11 @@ theorem WfTp.inv_bool {Γ l} : E ∣ Γ ⊢[l] .bool → l = 0 := by
     fun h => this h rfl
   mutual_induction WfCtx <;> grind
 
+theorem WfTp.inv_nat {Γ l} : E ∣ Γ ⊢[l] .nat → l = 0 := by
+  suffices ∀ {Γ l A}, E ∣ Γ ⊢[l] A → A = .nat → l = 0 from
+    fun h => this h rfl
+  mutual_induction WfCtx <;> grind
+
 /-! ## Smart constructors -/
 
 -- FIXME: write a generator for these lemmas.
@@ -439,6 +444,38 @@ theorem WfTm.inv_boolRec {Γ M t f b C l} : E ∣ Γ ⊢[l] .boolRec M t f b : C
       (E ∣ Γ ⊢[l] f : M.subst Expr.bfalse.toSb) ∧
       (E ∣ Γ ⊢[0] b : .bool) ∧
       (E ∣ Γ ⊢[l] C ≡ M.subst b.toSb) from
+    fun h => this h rfl
+  mutual_induction WfCtx <;>
+    grind [WfTp.subst, WfSb.toSb, EqTp.refl_tp, EqTp.symm_tp, EqTp.trans_tp]
+
+theorem WfTm.inv_zero {Γ C l} : E ∣ Γ ⊢[l] .zero : C →
+    l = 0 ∧ (E ∣ Γ ⊢[0] C ≡ .nat) := by
+  suffices ∀ {Γ l C t}, E ∣ Γ ⊢[l] t : C → t = .zero →
+      l = 0 ∧ (E ∣ Γ ⊢[0] C ≡ .nat) from
+    fun h => this h rfl
+  mutual_induction WfCtx <;>
+    grind [WfTm.wf_tp, WfTp.nat, EqTp.refl_tp, EqTp.symm_tp, EqTp.trans_tp]
+
+theorem WfTm.inv_succ {Γ n C l} : E ∣ Γ ⊢[l] .succ n : C →
+    l = 0 ∧ (E ∣ Γ ⊢[0] n : .nat) ∧ (E ∣ Γ ⊢[0] C ≡ .nat) := by
+  suffices ∀ {Γ l C t}, E ∣ Γ ⊢[l] t : C → ∀ {n}, t = .succ n →
+      l = 0 ∧ (E ∣ Γ ⊢[0] n : .nat) ∧ (E ∣ Γ ⊢[0] C ≡ .nat) from
+    fun h => this h rfl
+  mutual_induction WfCtx <;>
+    grind [WfTm.wf_tp, WfTp.nat, EqTp.refl_tp, EqTp.symm_tp, EqTp.trans_tp]
+
+theorem WfTm.inv_natRec {Γ M z s n C l} : E ∣ Γ ⊢[l] .natRec M z s n : C →
+    (E ∣ (.nat, 0) :: Γ ⊢[l] M) ∧
+    (E ∣ Γ ⊢[l] z : M.subst Expr.zero.toSb) ∧
+    (E ∣ (M, l) :: (.nat, 0) :: Γ ⊢[l] s : M.subst Expr.natStepSb) ∧
+    (E ∣ Γ ⊢[0] n : .nat) ∧
+    (E ∣ Γ ⊢[l] C ≡ M.subst n.toSb) := by
+  suffices ∀ {Γ l C t'}, E ∣ Γ ⊢[l] t' : C → ∀ {M z s n}, t' = .natRec M z s n →
+      (E ∣ (.nat, 0) :: Γ ⊢[l] M) ∧
+      (E ∣ Γ ⊢[l] z : M.subst Expr.zero.toSb) ∧
+      (E ∣ (M, l) :: (.nat, 0) :: Γ ⊢[l] s : M.subst Expr.natStepSb) ∧
+      (E ∣ Γ ⊢[0] n : .nat) ∧
+      (E ∣ Γ ⊢[l] C ≡ M.subst n.toSb) from
     fun h => this h rfl
   mutual_induction WfCtx <;>
     grind [WfTp.subst, WfSb.toSb, EqTp.refl_tp, EqTp.symm_tp, EqTp.trans_tp]

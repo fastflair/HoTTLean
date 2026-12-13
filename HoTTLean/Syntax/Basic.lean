@@ -62,6 +62,14 @@ inductive Expr where
   | bfalse
   /-- Eliminator for the boolean type (`t` for `btrue`, `f` for `bfalse`). -/
   | boolRec (M t f b : Expr)
+  /-- Natural numbers type (level 0). -/
+  | nat
+  /-- Zero constructor of `Nat`. -/
+  | zero
+  /-- Successor constructor of `Nat`. -/
+  | succ (n : Expr)
+  /-- Eliminator for `Nat` (`M` binds `k : Nat`, `s` binds `k : Nat` and `ih : M[k]`). -/
+  | natRec (M z s n : Expr)
   deriving Inhabited, Repr, Lean.ToExpr
 
 @[simp]

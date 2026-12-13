@@ -69,6 +69,11 @@ def rename (ξ : Nat → Nat) : Expr χ → Expr χ
   | .btrue => .btrue
   | .bfalse => .bfalse
   | .boolRec M t f b => .boolRec (M.rename (upr ξ)) (t.rename ξ) (f.rename ξ) (b.rename ξ)
+  | .nat => .nat
+  | .zero => .zero
+  | .succ n => .succ (n.rename ξ)
+  | .natRec M z s n =>
+    .natRec (M.rename (upr ξ)) (z.rename ξ) (s.rename (upr <| upr ξ)) (n.rename ξ)
 
 /-! ## Substitution -/
 
@@ -117,6 +122,11 @@ def subst (σ : Nat → Expr χ) : Expr χ → Expr χ
   | .btrue => .btrue
   | .bfalse => .bfalse
   | .boolRec M t f b => .boolRec (M.subst (up σ)) (t.subst σ) (f.subst σ) (b.subst σ)
+  | .nat => .nat
+  | .zero => .zero
+  | .succ n => .succ (n.subst σ)
+  | .natRec M z s n =>
+    .natRec (M.subst (up σ)) (z.subst σ) (s.subst <| up <| up σ) (n.subst σ)
 
 @[simp]
 theorem subst_bvar (χ) : subst (χ := χ) Expr.bvar = id := by
@@ -310,19 +320,34 @@ theorem subst_snoc_toSb_subst (B a b : Expr χ) σ :
       (B.subst <| Expr.up <| Expr.up σ).subst (Expr.snoc (a.subst σ).toSb (b.subst σ)) := by
   autosubst
 
+/-- Substitution mapping `bvar 0` (the `Nat` motive variable) to `succ (bvar 1)`
+    and shifting outer context variables by 2, for the successor branch of `natRec`
+    in context `(M, l) :: (.nat, 0) :: Γ`. -/
+abbrev natStepSb {χ : Type*} : Nat → Expr χ :=
+  Expr.snoc (Expr.comp Expr.wk Expr.wk) (.succ (.bvar 1))
+
+theorem subst_natStepSb_up_up (M : Expr χ) (σ : Nat → Expr χ) :
+    (M.subst natStepSb).subst (Expr.up (Expr.up σ)) = (M.subst (Expr.up σ)).subst natStepSb := by
+  autosubst
+
+theorem subst_natStepSb_snoc (M n r : Expr χ) :
+    (M.subst natStepSb).subst (Expr.snoc n.toSb r) = M.subst (Expr.succ n).toSb := by
+  autosubst
+
 /-! ## Closed expressions -/
 
 /-- The expression uses only indices up to `k`. -/
 def isClosed (k : Nat := 0) : Expr χ → Bool
-  | .univ _ | .empty | .unit | .star | .bool | .btrue | .bfalse => true
+  | .univ _ | .empty | .unit | .star | .bool | .btrue | .bfalse | .nat | .zero => true
   | .ax _ A => A.isClosed k
   | .bvar i => i < k
-  | .refl t | .el t | .code t => t.isClosed k
+  | .refl t | .el t | .code t | .succ t => t.isClosed k
   | .pi _ _ t b | .sigma _ _ t b | .lam _ _ t b =>
     t.isClosed k && b.isClosed (k + 1)
   | .emptyRec M e => M.isClosed (k + 1) && e.isClosed k
   | .unitRec M r u => M.isClosed (k + 1) && r.isClosed k && u.isClosed k
   | .boolRec M t f b => M.isClosed (k + 1) && t.isClosed k && f.isClosed k && b.isClosed k
+  | .natRec M z s n => M.isClosed (k + 1) && z.isClosed k && s.isClosed (k + 2) && n.isClosed k
   | .app _ b t u | .pair _ _ b t u | .fst _ _ t b u | .snd _ _ t b u =>
     b.isClosed (k + 1) && t.isClosed k && u.isClosed k
   | .Id A t u => A.isClosed k && t.isClosed k && u.isClosed k

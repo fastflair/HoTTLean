@@ -105,6 +105,9 @@ theorem inv_all :
   case btrue => grind [WfTp.bool]
   case bfalse => grind [WfTp.bool]
   case boolRec' => grind [tp_inst, WfTp.bool]
+  case zero => grind [WfTp.nat]
+  case succ => grind [WfTp.nat]
+  case natRec' => grind [tp_inst, WfTp.nat]
   case cong_lam' B _ _ _ _ _ _ _ _ _ _ _ _ =>
     refine ⟨?_, ?_, ?_, WfTm.conv (WfTm.lam' (B := B) ?_ ?_) ?_⟩
     all_goals grind [WfTm.lam', EqTp.cong_pi', EqTp.refl_tp, EqTp.symm_tp, WfTp.pi']
@@ -185,6 +188,33 @@ theorem inv_all :
       WfTm.conv (WfTm.boolRec' ihM.2.2 (WfTm.conv iht.2.2.2 ?_) (WfTm.conv ihf.2.2.2 ?_) ihb.2.2.2) ?_⟩
     all_goals grind [tp_inst, eqtp_inst, EqTp.symm_tp, EqTm.refl_tm, WfTp.bool, WfTm.btrue,
       WfTm.bfalse, WfTm.boolRec']
+  case cong_succ => grind [WfTp.nat, WfTm.succ]
+  case cong_natRec' Γ M M' z z' s s' n n' l hM hMeq hzeq hseq hneq ihM ihMeq ihz ihs ihn =>
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · exact ihz.1
+    · exact tp_inst ihz.1 (.nat ihz.1) ihn.2.2.1 ihMeq.2.1
+    · exact WfTm.natRec' ihMeq.2.1 ihz.2.2.1 ihs.2.2.1 ihn.2.2.1
+    · have hM' := ihMeq.2.2
+      have hctx' : WfCtx E ((M', l) :: (.nat, 0) :: Γ) := (ihz.1.snoc (.nat ihz.1)).snoc hM'
+      have hstep_sb : WfSb E ((M', l) :: (.nat, 0) :: Γ) Expr.natStepSb ((.nat, 0) :: Γ) := by
+        apply WfSb.snoc
+        · exact autosubst% WfSb.ofRen hctx' ihz.1 ((WfRen.wk ..).comp (WfRen.wk ..))
+        · exact .nat ihz.1
+        · exact autosubst% (WfTm.succ (WfTm.bvar hctx' (.succ _ (.zero ..))))
+      have hstep_eq : E ∣ (M', l) :: (.nat, 0) :: Γ ⊢[l] M.subst Expr.natStepSb ≡ M'.subst Expr.natStepSb :=
+        hMeq.subst_eq (.refl hstep_sb)
+      have hs'_conv : E ∣ (M', l) :: (.nat, 0) :: Γ ⊢[l] s' : M'.subst Expr.natStepSb := by
+        have hid : WfSb E ((M', l) :: (.nat, 0) :: Γ) Expr.bvar ((M, l) :: (.nat, 0) :: Γ) := by
+          have := WfSb.snoc (wfSb_wk (ihz.1.snoc (.nat ihz.1)) hM') hM
+            (.conv (.bvar hctx' (.zero ..)) (eqTp_wk (ihz.1.snoc (.nat ihz.1)) hM' (.symm_tp hMeq)))
+          exact autosubst% this
+        have hs'_sub : E ∣ (M', l) :: (.nat, 0) :: Γ ⊢[l] s' : M.subst Expr.natStepSb :=
+          autosubst% (ihs.2.2.2.subst hid)
+        exact hs'_sub.conv hstep_eq
+      have hz'_conv : E ∣ Γ ⊢[l] z' : M'.subst Expr.zero.toSb :=
+        ihz.2.2.2.conv (eqtp_inst ihz.1 (.nat ihz.1) (.zero ihz.1) (.zero ihz.1) (.refl_tm (.zero ihz.1)) hMeq)
+      have hrec' := WfTm.natRec' hM' hz'_conv hs'_conv ihn.2.2.2
+      exact hrec'.conv (.symm_tp (eqtp_inst ihz.1 (.nat ihz.1) ihn.2.2.1 ihn.2.2.2 hneq hMeq))
   case app_lam' => grind [WfTm.app', WfTm.lam', tp_inst, tm_inst]
   case fst_pair' => grind [WfTm.fst', WfTm.pair']
   case snd_pair' A B _ _ _ _ _ _ =>
@@ -198,6 +228,16 @@ theorem inv_all :
   case unitRec_star => grind [tp_inst, WfTp.unit, WfTm.star, WfTm.unitRec']
   case boolRec_btrue => grind [tp_inst, WfTp.bool, WfTm.btrue, WfTm.boolRec']
   case boolRec_bfalse => grind [tp_inst, WfTp.bool, WfTm.bfalse, WfTm.boolRec']
+  case natRec_zero => grind [tp_inst, WfTp.nat, WfTm.zero, WfTm.natRec']
+  case natRec_succ M z s n l hM hz hs hn ihM ihz ihs ihn =>
+    refine ⟨ihz.1, ?_, ?_, ?_⟩
+    · exact tp_inst ihz.1 (.nat ihz.1) (.succ hn) hM
+    · exact WfTm.natRec' hM hz hs (.succ hn)
+    · have hrec := WfTm.natRec' hM hz hs hn
+      have hsb : WfSb E _ (Expr.snoc n.toSb (.natRec M z s n)) ((M, l) :: (.nat, 0) :: _) :=
+        WfSb.snoc (wfSb_toSb ihz.1 (.nat ihz.1) hn) hM hrec
+      have hs_sub := hs.subst hsb
+      exact autosubst% hs_sub
   case lam_app' A B _ _ _ Awf Bwf fwf Γwf _ _ =>
     refine ⟨?_, ?_, ?_, WfTm.lam' ?_ ?app⟩
     -- TODO: automate this case more
