@@ -1,6 +1,7 @@
 module
 
 public import HoTTLean.Groupoids.UHom
+public import HoTTLean.Groupoids.FiniteTypes
 public import HoTTLean.Model.Unstructured.Interpretation
 
 /-!

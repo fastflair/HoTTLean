@@ -66,6 +66,30 @@ theorem ValEqTp.inv_el {Γ l na A} : ValEqTp E Γ l (.el na) A →
   mutual_induction ValEqTp
   all_goals grind [WfTp.el, NeutEqTm.wf_tm]
 
+theorem ValEqTp.inv_empty {Γ l A} : ValEqTp E Γ l .empty A →
+    l = 0 ∧ (E ∣ Γ ⊢[0] A ≡ .empty) := by
+  suffices ∀ {Γ l vA A}, ValEqTp E Γ l vA A → vA = .empty →
+      l = 0 ∧ (E ∣ Γ ⊢[0] A ≡ .empty) from
+    fun h => this h rfl
+  mutual_induction ValEqTp
+  all_goals grind [WfTp.empty]
+
+theorem ValEqTp.inv_unit {Γ l A} : ValEqTp E Γ l .unit A →
+    l = 0 ∧ (E ∣ Γ ⊢[0] A ≡ .unit) := by
+  suffices ∀ {Γ l vA A}, ValEqTp E Γ l vA A → vA = .unit →
+      l = 0 ∧ (E ∣ Γ ⊢[0] A ≡ .unit) from
+    fun h => this h rfl
+  mutual_induction ValEqTp
+  all_goals grind [WfTp.unit]
+
+theorem ValEqTp.inv_bool {Γ l A} : ValEqTp E Γ l .bool A →
+    l = 0 ∧ (E ∣ Γ ⊢[0] A ≡ .bool) := by
+  suffices ∀ {Γ l vA A}, ValEqTp E Γ l vA A → vA = .bool →
+      l = 0 ∧ (E ∣ Γ ⊢[0] A ≡ .bool) from
+    fun h => this h rfl
+  mutual_induction ValEqTp
+  all_goals grind [WfTp.bool]
+
 theorem ValEqTm.inv_lam {Γ C vA vb t l₀ l l'} : ValEqTm E Γ l₀ (.lam l l' vA vb) t C →
     l₀ = max l l' ∧ ∃ A B b,
       (ValEqTp E Γ l vA A) ∧
@@ -129,6 +153,30 @@ theorem ValEqTm.inv_code {Γ C vA c l₀} : ValEqTm E Γ l₀ (.code vA) c C →
   all_goals rename_i eq; cases eq
   case conv_nf => grind [EqTm.conv_eq]
   case code => grind [WfTp.univ, WfTm.code, ValEqTp.wf_tp, WfTp.wf_ctx]
+
+theorem ValEqTm.inv_star {Γ C t l} : ValEqTm E Γ l .star t C →
+    l = 0 ∧ (E ∣ Γ ⊢[0] t ≡ .star : C) ∧ (E ∣ Γ ⊢[0] C ≡ .unit) := by
+  suffices ∀ {Γ l vt t C}, ValEqTm E Γ l vt t C → vt = .star →
+      l = 0 ∧ (E ∣ Γ ⊢[0] t ≡ .star : C) ∧ (E ∣ Γ ⊢[0] C ≡ .unit) from
+    fun h => this h rfl
+  mutual_induction ValEqTm
+  all_goals grind [WfTp.unit, WfTm.star, EqTm.conv_eq]
+
+theorem ValEqTm.inv_btrue {Γ C t l} : ValEqTm E Γ l .btrue t C →
+    l = 0 ∧ (E ∣ Γ ⊢[0] t ≡ .btrue : C) ∧ (E ∣ Γ ⊢[0] C ≡ .bool) := by
+  suffices ∀ {Γ l vt t C}, ValEqTm E Γ l vt t C → vt = .btrue →
+      l = 0 ∧ (E ∣ Γ ⊢[0] t ≡ .btrue : C) ∧ (E ∣ Γ ⊢[0] C ≡ .bool) from
+    fun h => this h rfl
+  mutual_induction ValEqTm
+  all_goals grind [WfTp.bool, WfTm.btrue, EqTm.conv_eq]
+
+theorem ValEqTm.inv_bfalse {Γ C t l} : ValEqTm E Γ l .bfalse t C →
+    l = 0 ∧ (E ∣ Γ ⊢[0] t ≡ .bfalse : C) ∧ (E ∣ Γ ⊢[0] C ≡ .bool) := by
+  suffices ∀ {Γ l vt t C}, ValEqTm E Γ l vt t C → vt = .bfalse →
+      l = 0 ∧ (E ∣ Γ ⊢[0] t ≡ .bfalse : C) ∧ (E ∣ Γ ⊢[0] C ≡ .bool) from
+    fun h => this h rfl
+  mutual_induction ValEqTm
+  all_goals grind [WfTp.bool, WfTm.bfalse, EqTm.conv_eq]
 
 theorem ValEqTm.inv_neut {Γ vA A vt t l} : ValEqTm E Γ l (.neut vt vA) t A →
     ValEqTp E Γ l vA A ∧ NeutEqTm E Γ l vt t A := by
@@ -237,6 +285,63 @@ theorem NeutEqTm.inv_idRec {Γ C vA cM va vr nh j l l'} :
     fun h => this h rfl
   mutual_induction ValEqTm
   case idRec => grind [NeutEqTm.wf_tm, WfTm.wf_tp, → NeutEqTm.idRec]
+  all_goals grind [EqTm.conv_eq]
+
+theorem NeutEqTm.inv_emptyRec {Γ C cM ne j l} :
+    NeutEqTm E Γ l (.emptyRec cM ne) j C → ∃ M e,
+      (ClosEqTp E Γ 0 l .empty cM M) ∧
+      (NeutEqTm E Γ 0 ne e .empty) ∧
+      (E ∣ Γ ⊢[l] j ≡ .emptyRec M e : C) ∧
+      (E ∣ Γ ⊢[l] C ≡ M.subst e.toSb) := by
+  suffices ∀ {Γ l vj j C}, NeutEqTm E Γ l vj j C → ∀ {cM ne},
+      vj = .emptyRec cM ne → ∃ M e,
+        (ClosEqTp E Γ 0 l .empty cM M) ∧
+        (NeutEqTm E Γ 0 ne e .empty) ∧
+        (E ∣ Γ ⊢[l] j ≡ .emptyRec M e : C) ∧
+        (E ∣ Γ ⊢[l] C ≡ M.subst e.toSb) from
+    fun h => this h rfl
+  mutual_induction ValEqTm
+  case emptyRec => grind [NeutEqTm.wf_tm, WfTm.wf_tp, → NeutEqTm.emptyRec]
+  all_goals grind [EqTm.conv_eq]
+
+theorem NeutEqTm.inv_unitRec {Γ C cM vr nu j l} :
+    NeutEqTm E Γ l (.unitRec cM vr nu) j C → ∃ M r u,
+      (ClosEqTp E Γ 0 l .unit cM M) ∧
+      (ValEqTm E Γ l vr r (M.subst Expr.star.toSb)) ∧
+      (NeutEqTm E Γ 0 nu u .unit) ∧
+      (E ∣ Γ ⊢[l] j ≡ .unitRec M r u : C) ∧
+      (E ∣ Γ ⊢[l] C ≡ M.subst u.toSb) := by
+  suffices ∀ {Γ l vj j C}, NeutEqTm E Γ l vj j C → ∀ {cM vr nu},
+      vj = .unitRec cM vr nu → ∃ M r u,
+        (ClosEqTp E Γ 0 l .unit cM M) ∧
+        (ValEqTm E Γ l vr r (M.subst Expr.star.toSb)) ∧
+        (NeutEqTm E Γ 0 nu u .unit) ∧
+        (E ∣ Γ ⊢[l] j ≡ .unitRec M r u : C) ∧
+        (E ∣ Γ ⊢[l] C ≡ M.subst u.toSb) from
+    fun h => this h rfl
+  mutual_induction ValEqTm
+  case unitRec => grind [NeutEqTm.wf_tm, WfTm.wf_tp, → NeutEqTm.unitRec]
+  all_goals grind [EqTm.conv_eq]
+
+theorem NeutEqTm.inv_boolRec {Γ C cM vt vf nb j l} :
+    NeutEqTm E Γ l (.boolRec cM vt vf nb) j C → ∃ M t f b,
+      (ClosEqTp E Γ 0 l .bool cM M) ∧
+      (ValEqTm E Γ l vt t (M.subst Expr.btrue.toSb)) ∧
+      (ValEqTm E Γ l vf f (M.subst Expr.bfalse.toSb)) ∧
+      (NeutEqTm E Γ 0 nb b .bool) ∧
+      (E ∣ Γ ⊢[l] j ≡ .boolRec M t f b : C) ∧
+      (E ∣ Γ ⊢[l] C ≡ M.subst b.toSb) := by
+  suffices ∀ {Γ l vj j C}, NeutEqTm E Γ l vj j C → ∀ {cM vt vf nb},
+      vj = .boolRec cM vt vf nb → ∃ M t f b,
+        (ClosEqTp E Γ 0 l .bool cM M) ∧
+        (ValEqTm E Γ l vt t (M.subst Expr.btrue.toSb)) ∧
+        (ValEqTm E Γ l vf f (M.subst Expr.bfalse.toSb)) ∧
+        (NeutEqTm E Γ 0 nb b .bool) ∧
+        (E ∣ Γ ⊢[l] j ≡ .boolRec M t f b : C) ∧
+        (E ∣ Γ ⊢[l] C ≡ M.subst b.toSb) from
+    fun h => this h rfl
+  mutual_induction ValEqTm
+  case boolRec => grind [NeutEqTm.wf_tm, WfTm.wf_tp, → NeutEqTm.boolRec]
   all_goals grind [EqTm.conv_eq]
 
 end SynthLean

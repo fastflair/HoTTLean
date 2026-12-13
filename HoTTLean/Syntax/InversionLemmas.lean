@@ -48,6 +48,21 @@ theorem WfTp.inv_el {Γ a l} : E ∣ Γ ⊢[l] .el a → E ∣ Γ ⊢[l+1] a : .
     fun h => this h rfl
   mutual_induction WfCtx <;> grind
 
+theorem WfTp.inv_empty {Γ l} : E ∣ Γ ⊢[l] .empty → l = 0 := by
+  suffices ∀ {Γ l A}, E ∣ Γ ⊢[l] A → A = .empty → l = 0 from
+    fun h => this h rfl
+  mutual_induction WfCtx <;> grind
+
+theorem WfTp.inv_unit {Γ l} : E ∣ Γ ⊢[l] .unit → l = 0 := by
+  suffices ∀ {Γ l A}, E ∣ Γ ⊢[l] A → A = .unit → l = 0 from
+    fun h => this h rfl
+  mutual_induction WfCtx <;> grind
+
+theorem WfTp.inv_bool {Γ l} : E ∣ Γ ⊢[l] .bool → l = 0 := by
+  suffices ∀ {Γ l A}, E ∣ Γ ⊢[l] A → A = .bool → l = 0 from
+    fun h => this h rfl
+  mutual_induction WfCtx <;> grind
+
 /-! ## Smart constructors -/
 
 -- FIXME: write a generator for these lemmas.
@@ -361,6 +376,72 @@ theorem WfTm.inv_code {Γ A C l₀} : E ∣ Γ ⊢[l₀] .code A : C →
     intros; rename_i ih _ _ eq
     obtain ⟨_, rfl, _⟩ := ih eq
     grind [EqTp.trans_tp, EqTp.symm_tp]
+
+theorem WfTm.inv_emptyRec {Γ M e C l} : E ∣ Γ ⊢[l] .emptyRec M e : C →
+    (E ∣ (.empty, 0) :: Γ ⊢[l] M) ∧
+    (E ∣ Γ ⊢[0] e : .empty) ∧
+    (E ∣ Γ ⊢[l] C ≡ M.subst e.toSb) := by
+  suffices ∀ {Γ l C t}, E ∣ Γ ⊢[l] t : C → ∀ {M e}, t = .emptyRec M e →
+      (E ∣ (.empty, 0) :: Γ ⊢[l] M) ∧
+      (E ∣ Γ ⊢[0] e : .empty) ∧
+      (E ∣ Γ ⊢[l] C ≡ M.subst e.toSb) from
+    fun h => this h rfl
+  mutual_induction WfCtx <;>
+    grind [WfTp.subst, WfSb.toSb, EqTp.refl_tp, EqTp.symm_tp, EqTp.trans_tp]
+
+theorem WfTm.inv_star {Γ C l} : E ∣ Γ ⊢[l] .star : C →
+    l = 0 ∧ (E ∣ Γ ⊢[0] C ≡ .unit) := by
+  suffices ∀ {Γ l C t}, E ∣ Γ ⊢[l] t : C → t = .star →
+      l = 0 ∧ (E ∣ Γ ⊢[0] C ≡ .unit) from
+    fun h => this h rfl
+  mutual_induction WfCtx <;>
+    grind [WfTp.unit, EqTp.refl_tp, EqTp.symm_tp, EqTp.trans_tp]
+
+theorem WfTm.inv_unitRec {Γ M r u C l} : E ∣ Γ ⊢[l] .unitRec M r u : C →
+    (E ∣ (.unit, 0) :: Γ ⊢[l] M) ∧
+    (E ∣ Γ ⊢[l] r : M.subst Expr.star.toSb) ∧
+    (E ∣ Γ ⊢[0] u : .unit) ∧
+    (E ∣ Γ ⊢[l] C ≡ M.subst u.toSb) := by
+  suffices ∀ {Γ l C t}, E ∣ Γ ⊢[l] t : C → ∀ {M r u}, t = .unitRec M r u →
+      (E ∣ (.unit, 0) :: Γ ⊢[l] M) ∧
+      (E ∣ Γ ⊢[l] r : M.subst Expr.star.toSb) ∧
+      (E ∣ Γ ⊢[0] u : .unit) ∧
+      (E ∣ Γ ⊢[l] C ≡ M.subst u.toSb) from
+    fun h => this h rfl
+  mutual_induction WfCtx <;>
+    grind [WfTp.subst, WfSb.toSb, EqTp.refl_tp, EqTp.symm_tp, EqTp.trans_tp]
+
+theorem WfTm.inv_btrue {Γ C l} : E ∣ Γ ⊢[l] .btrue : C →
+    l = 0 ∧ (E ∣ Γ ⊢[0] C ≡ .bool) := by
+  suffices ∀ {Γ l C t}, E ∣ Γ ⊢[l] t : C → t = .btrue →
+      l = 0 ∧ (E ∣ Γ ⊢[0] C ≡ .bool) from
+    fun h => this h rfl
+  mutual_induction WfCtx <;>
+    grind [WfTp.bool, EqTp.refl_tp, EqTp.symm_tp, EqTp.trans_tp]
+
+theorem WfTm.inv_bfalse {Γ C l} : E ∣ Γ ⊢[l] .bfalse : C →
+    l = 0 ∧ (E ∣ Γ ⊢[0] C ≡ .bool) := by
+  suffices ∀ {Γ l C t}, E ∣ Γ ⊢[l] t : C → t = .bfalse →
+      l = 0 ∧ (E ∣ Γ ⊢[0] C ≡ .bool) from
+    fun h => this h rfl
+  mutual_induction WfCtx <;>
+    grind [WfTp.bool, EqTp.refl_tp, EqTp.symm_tp, EqTp.trans_tp]
+
+theorem WfTm.inv_boolRec {Γ M t f b C l} : E ∣ Γ ⊢[l] .boolRec M t f b : C →
+    (E ∣ (.bool, 0) :: Γ ⊢[l] M) ∧
+    (E ∣ Γ ⊢[l] t : M.subst Expr.btrue.toSb) ∧
+    (E ∣ Γ ⊢[l] f : M.subst Expr.bfalse.toSb) ∧
+    (E ∣ Γ ⊢[0] b : .bool) ∧
+    (E ∣ Γ ⊢[l] C ≡ M.subst b.toSb) := by
+  suffices ∀ {Γ l C t'}, E ∣ Γ ⊢[l] t' : C → ∀ {M t f b}, t' = .boolRec M t f b →
+      (E ∣ (.bool, 0) :: Γ ⊢[l] M) ∧
+      (E ∣ Γ ⊢[l] t : M.subst Expr.btrue.toSb) ∧
+      (E ∣ Γ ⊢[l] f : M.subst Expr.bfalse.toSb) ∧
+      (E ∣ Γ ⊢[0] b : .bool) ∧
+      (E ∣ Γ ⊢[l] C ≡ M.subst b.toSb) from
+    fun h => this h rfl
+  mutual_induction WfCtx <;>
+    grind [WfTp.subst, WfSb.toSb, EqTp.refl_tp, EqTp.symm_tp, EqTp.trans_tp]
 
 end SynthLean
 

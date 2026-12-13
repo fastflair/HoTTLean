@@ -197,6 +197,27 @@ partial def checkTp (vΓ : Q(TpEnv Lean.Name)) (l : Q(Nat)) (T : Q(Expr Lean.Nam
       simp +zetaDelta only
       apply WfTp.el <| $awf vΓ (ValEqTp.univ vΓ.wf_ctx $lmax)
     )
+  | ~q(.empty) => do
+    let _ ← equateNat q($l) q(0)
+    return q(by as_aux_lemma =>
+      introv vΓ
+      subst_vars
+      exact WfTp.empty vΓ.wf_ctx
+    )
+  | ~q(.unit) => do
+    let _ ← equateNat q($l) q(0)
+    return q(by as_aux_lemma =>
+      introv vΓ
+      subst_vars
+      exact WfTp.unit vΓ.wf_ctx
+    )
+  | ~q(.bool) => do
+    let _ ← equateNat q($l) q(0)
+    return q(by as_aux_lemma =>
+      introv vΓ
+      subst_vars
+      exact WfTp.bool vΓ.wf_ctx
+    )
   | T => throwError "expected a type, got{Lean.indentExpr T}"
 
 partial def checkTm (vΓ : Q(TpEnv Lean.Name)) (l : Q(Nat))
@@ -443,6 +464,81 @@ partial def synthTm (vΓ : Q(TpEnv Lean.Name)) (l : Q(Nat)) (t : Q(Expr Lean.Nam
     return ⟨q(.univ $k), q(by as_aux_lemma =>
       introv vΓ
       exact ⟨_, ValEqTp.univ vΓ.wf_ctx $lmax, WfTm.code $lmax ($Awf vΓ)⟩
+    )⟩
+  | ~q(.emptyRec $M $e) => do
+    let Mwf ← checkTp q((.empty, 0) :: $vΓ) q($l) q($M)
+    let ewf ← checkTm q($vΓ) q(0) q(.empty) q($e)
+    let ⟨ve, vepost⟩ ← evalTmId q($vΓ) q($e)
+    let ⟨vMe, vMepost⟩ ← evalTp q($ve :: ($vΓ).toEnv) q($M)
+    return ⟨vMe, q(by as_aux_lemma =>
+      introv vΓ
+      simp +zetaDelta only
+      have M := $Mwf (vΓ.snoc (.empty vΓ.wf_ctx))
+      have e := $ewf vΓ (.empty vΓ.wf_ctx)
+      have ve := $vepost vΓ e
+      have vMe := $vMepost (vΓ.toEnv_wf.snoc (.empty vΓ.wf_ctx) (autosubst% ve)) M
+      exact ⟨_, vMe, WfTm.emptyRec' M e⟩
+    )⟩
+  | ~q(.star) => do
+    let _ ← equateNat q($l) q(0)
+    return ⟨q(.unit), q(by as_aux_lemma =>
+      introv vΓ
+      subst_vars
+      exact ⟨_, ValEqTp.unit vΓ.wf_ctx, WfTm.star vΓ.wf_ctx⟩
+    )⟩
+  | ~q(.unitRec $M $r $u) => do
+    let Mwf ← checkTp q((.unit, 0) :: $vΓ) q($l) q($M)
+    let ⟨vMstar, vMstarpost⟩ ← evalTp q(.star :: ($vΓ).toEnv) q($M)
+    let rwf ← checkTm q($vΓ) q($l) q($vMstar) q($r)
+    let uwf ← checkTm q($vΓ) q(0) q(.unit) q($u)
+    let ⟨vu, vupost⟩ ← evalTmId q($vΓ) q($u)
+    let ⟨vMu, vMupost⟩ ← evalTp q($vu :: ($vΓ).toEnv) q($M)
+    return ⟨vMu, q(by as_aux_lemma =>
+      introv vΓ
+      simp +zetaDelta only
+      have M := $Mwf (vΓ.snoc (.unit vΓ.wf_ctx))
+      have vMstar := $vMstarpost (vΓ.toEnv_wf.snoc (.unit vΓ.wf_ctx) (.star vΓ.wf_ctx)) M
+      have r := $rwf vΓ vMstar
+      have u := $uwf vΓ (.unit vΓ.wf_ctx)
+      have vu := $vupost vΓ u
+      have vMu := $vMupost (vΓ.toEnv_wf.snoc (.unit vΓ.wf_ctx) (autosubst% vu)) M
+      exact ⟨_, vMu, WfTm.unitRec' M r u⟩
+    )⟩
+  | ~q(.btrue) => do
+    let _ ← equateNat q($l) q(0)
+    return ⟨q(.bool), q(by as_aux_lemma =>
+      introv vΓ
+      subst_vars
+      exact ⟨_, ValEqTp.bool vΓ.wf_ctx, WfTm.btrue vΓ.wf_ctx⟩
+    )⟩
+  | ~q(.bfalse) => do
+    let _ ← equateNat q($l) q(0)
+    return ⟨q(.bool), q(by as_aux_lemma =>
+      introv vΓ
+      subst_vars
+      exact ⟨_, ValEqTp.bool vΓ.wf_ctx, WfTm.bfalse vΓ.wf_ctx⟩
+    )⟩
+  | ~q(.boolRec $M $tb $fb $b) => do
+    let Mwf ← checkTp q((.bool, 0) :: $vΓ) q($l) q($M)
+    let ⟨vMt, vMtpost⟩ ← evalTp q(.btrue :: ($vΓ).toEnv) q($M)
+    let twf ← checkTm q($vΓ) q($l) q($vMt) q($tb)
+    let ⟨vMf, vMfpost⟩ ← evalTp q(.bfalse :: ($vΓ).toEnv) q($M)
+    let fwf ← checkTm q($vΓ) q($l) q($vMf) q($fb)
+    let bwf ← checkTm q($vΓ) q(0) q(.bool) q($b)
+    let ⟨vb, vbpost⟩ ← evalTmId q($vΓ) q($b)
+    let ⟨vMb, vMbpost⟩ ← evalTp q($vb :: ($vΓ).toEnv) q($M)
+    return ⟨vMb, q(by as_aux_lemma =>
+      introv vΓ
+      simp +zetaDelta only
+      have M := $Mwf (vΓ.snoc (.bool vΓ.wf_ctx))
+      have vMt := $vMtpost (vΓ.toEnv_wf.snoc (.bool vΓ.wf_ctx) (.btrue vΓ.wf_ctx)) M
+      have tb := $twf vΓ vMt
+      have vMf := $vMfpost (vΓ.toEnv_wf.snoc (.bool vΓ.wf_ctx) (.bfalse vΓ.wf_ctx)) M
+      have fb := $fwf vΓ vMf
+      have b := $bwf vΓ (.bool vΓ.wf_ctx)
+      have vb := $vbpost vΓ b
+      have vMb := $vMbpost (vΓ.toEnv_wf.snoc (.bool vΓ.wf_ctx) (autosubst% vb)) M
+      exact ⟨_, vMb, WfTm.boolRec' M tb fb b⟩
     )⟩
   | t =>
     throwError "expected a term, got{Lean.indentExpr t}"

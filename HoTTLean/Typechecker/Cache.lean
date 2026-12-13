@@ -27,6 +27,9 @@ structure Caches where
   evalFst : Std.HashMap (ExprStructEq) (Expr × Expr) := {}
   evalSnd : Std.HashMap (ExprStructEq) (Expr × Expr) := {}
   evalIdRec : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq × ExprStructEq) (Expr × Expr) := {}
+  evalEmptyRec : Std.HashMap (ExprStructEq × ExprStructEq) (Expr × Expr) := {}
+  evalUnitRec : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq) (Expr × Expr) := {}
+  evalBoolRec : Std.HashMap (ExprStructEq × ExprStructEq × ExprStructEq × ExprStructEq) (Expr × Expr) := {}
 
 inductive TypecheckerM.CacheEntry
   | checkTp (vΓ l T : ExprStructEq)

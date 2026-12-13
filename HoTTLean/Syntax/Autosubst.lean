@@ -60,6 +60,15 @@ def rename (ξ : Nat → Nat) : Expr χ → Expr χ
   | .univ l => .univ l
   | .el a => .el (a.rename ξ)
   | .code A => .code (A.rename ξ)
+  | .empty => .empty
+  | .emptyRec M e => .emptyRec (M.rename (upr ξ)) (e.rename ξ)
+  | .unit => .unit
+  | .star => .star
+  | .unitRec M r u => .unitRec (M.rename (upr ξ)) (r.rename ξ) (u.rename ξ)
+  | .bool => .bool
+  | .btrue => .btrue
+  | .bfalse => .bfalse
+  | .boolRec M t f b => .boolRec (M.rename (upr ξ)) (t.rename ξ) (f.rename ξ) (b.rename ξ)
 
 /-! ## Substitution -/
 
@@ -99,6 +108,15 @@ def subst (σ : Nat → Expr χ) : Expr χ → Expr χ
   | .univ l => .univ l
   | .el a => .el (a.subst σ)
   | .code A => .code (A.subst σ)
+  | .empty => .empty
+  | .emptyRec M e => .emptyRec (M.subst (up σ)) (e.subst σ)
+  | .unit => .unit
+  | .star => .star
+  | .unitRec M r u => .unitRec (M.subst (up σ)) (r.subst σ) (u.subst σ)
+  | .bool => .bool
+  | .btrue => .btrue
+  | .bfalse => .bfalse
+  | .boolRec M t f b => .boolRec (M.subst (up σ)) (t.subst σ) (f.subst σ) (b.subst σ)
 
 @[simp]
 theorem subst_bvar (χ) : subst (χ := χ) Expr.bvar = id := by
@@ -296,12 +314,15 @@ theorem subst_snoc_toSb_subst (B a b : Expr χ) σ :
 
 /-- The expression uses only indices up to `k`. -/
 def isClosed (k : Nat := 0) : Expr χ → Bool
-  | .univ _ => true
+  | .univ _ | .empty | .unit | .star | .bool | .btrue | .bfalse => true
   | .ax _ A => A.isClosed k
   | .bvar i => i < k
   | .refl t | .el t | .code t => t.isClosed k
   | .pi _ _ t b | .sigma _ _ t b | .lam _ _ t b =>
     t.isClosed k && b.isClosed (k + 1)
+  | .emptyRec M e => M.isClosed (k + 1) && e.isClosed k
+  | .unitRec M r u => M.isClosed (k + 1) && r.isClosed k && u.isClosed k
+  | .boolRec M t f b => M.isClosed (k + 1) && t.isClosed k && f.isClosed k && b.isClosed k
   | .app _ b t u | .pair _ _ b t u | .fst _ _ t b u | .snd _ _ t b u =>
     b.isClosed (k + 1) && t.isClosed k && u.isClosed k
   | .Id A t u => A.isClosed k && t.isClosed k && u.isClosed k

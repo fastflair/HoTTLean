@@ -82,9 +82,16 @@ theorem upr : WfRen Δ ξ Γ → WfRen ((A.rename ξ, l) :: Δ) (Expr.upr ξ) ((
     rw [show (A.subst Expr.wk).rename (Expr.upr ξ) = (A.rename ξ).subst Expr.wk by autosubst]
     apply Lookup.succ _ (wf lk)
 
+theorem upr_empty : WfRen Δ ξ Γ → WfRen ((.empty, 0) :: Δ) (Expr.upr ξ) ((.empty, 0) :: Γ) :=
+  fun h => by simpa [Expr.rename] using upr (A := .empty) (l := 0) h
+theorem upr_unit : WfRen Δ ξ Γ → WfRen ((.unit, 0) :: Δ) (Expr.upr ξ) ((.unit, 0) :: Γ) :=
+  fun h => by simpa [Expr.rename] using upr (A := .unit) (l := 0) h
+theorem upr_bool : WfRen Δ ξ Γ → WfRen ((.bool, 0) :: Δ) (Expr.upr ξ) ((.bool, 0) :: Γ) :=
+  fun h => by simpa [Expr.rename] using upr (A := .bool) (l := 0) h
+
 end WfRen
 
-attribute [local grind ←] WfCtx.snoc WfRen.upr in
+attribute [local grind ←] WfCtx.snoc WfRen.upr WfRen.upr_empty WfRen.upr_unit WfRen.upr_bool in
 theorem rename_all :
     (∀ {Γ l A}, E ∣ Γ ⊢[l] A →
       ∀ {Δ ξ}, WfCtx E Δ → WfRen Δ ξ Γ → E ∣ Δ ⊢[l] A.rename ξ) ∧
@@ -163,6 +170,15 @@ theorem rename_all :
       convert ξ.upr.upr using 1
       congr 3 <;> autosubst
     · exact autosubst% (ihr Δ ξ)
+  case emptyRec' => grind [WfTm.emptyRec', WfTp.empty]
+  case unitRec' => grind [WfTm.unitRec', WfTp.unit]
+  case boolRec' => grind [WfTm.boolRec', WfTp.bool]
+  case cong_emptyRec' => grind [EqTm.cong_emptyRec', WfTp.empty]
+  case cong_unitRec' => grind [EqTm.cong_unitRec', WfTp.unit]
+  case cong_boolRec' => grind [EqTm.cong_boolRec', WfTp.bool]
+  case unitRec_star => grind [EqTm.unitRec_star, WfTp.unit]
+  case boolRec_btrue => grind [EqTm.boolRec_btrue, WfTp.bool]
+  case boolRec_bfalse => grind [EqTm.boolRec_bfalse, WfTp.bool]
   -- Run automation last to save on failed solution attempts.
   grind_cases
 
@@ -361,7 +377,32 @@ theorem Id_bvar : WfCtx E Γ → E ∣ Γ ⊢[l] A → E ∣ Γ ⊢[l] t : A →
     E ∣ (A, l) :: Γ ⊢[l] .Id (A.subst Expr.wk) (t.subst Expr.wk) (.bvar 0) :=
   fun Γ A t => WfTp.Id' (tp_wk Γ A A) (tm_wk Γ A t) (.bvar (Γ.snoc A) (.zero ..))
 
-attribute [local grind ←] WfCtx.snoc eqSb_up wfSb_up in
+theorem wfSb_up_empty (h : WfSb E Δ σ Γ) :
+    WfSb E ((.empty, 0) :: Δ) (Expr.up σ) ((.empty, 0) :: Γ) :=
+  wfSb_up h (.empty h.wf_cod) (.empty h.wf_dom)
+
+theorem wfSb_up_unit (h : WfSb E Δ σ Γ) :
+    WfSb E ((.unit, 0) :: Δ) (Expr.up σ) ((.unit, 0) :: Γ) :=
+  wfSb_up h (.unit h.wf_cod) (.unit h.wf_dom)
+
+theorem wfSb_up_bool (h : WfSb E Δ σ Γ) :
+    WfSb E ((.bool, 0) :: Δ) (Expr.up σ) ((.bool, 0) :: Γ) :=
+  wfSb_up h (.bool h.wf_cod) (.bool h.wf_dom)
+
+theorem eqSb_up_empty (h : EqSb E Δ σ σ' Γ) :
+    EqSb E ((.empty, 0) :: Δ) (Expr.up σ) (Expr.up σ') ((.empty, 0) :: Γ) :=
+  eqSb_up h (.empty h.wf_cod) (.empty h.wf_dom) (.empty h.wf_dom) (.refl_tp (.empty h.wf_dom))
+
+theorem eqSb_up_unit (h : EqSb E Δ σ σ' Γ) :
+    EqSb E ((.unit, 0) :: Δ) (Expr.up σ) (Expr.up σ') ((.unit, 0) :: Γ) :=
+  eqSb_up h (.unit h.wf_cod) (.unit h.wf_dom) (.unit h.wf_dom) (.refl_tp (.unit h.wf_dom))
+
+theorem eqSb_up_bool (h : EqSb E Δ σ σ' Γ) :
+    EqSb E ((.bool, 0) :: Δ) (Expr.up σ) (Expr.up σ') ((.bool, 0) :: Γ) :=
+  eqSb_up h (.bool h.wf_cod) (.bool h.wf_dom) (.bool h.wf_dom) (.refl_tp (.bool h.wf_dom))
+
+attribute [local grind ←] WfCtx.snoc eqSb_up wfSb_up
+  wfSb_up_empty wfSb_up_unit wfSb_up_bool eqSb_up_empty eqSb_up_unit eqSb_up_bool in
 attribute [local grind →] EqSb.wf_left EqSb.wf_right in
 attribute [local grind .] -- TODO: fwd or bwd for properties of equality?
   EqTp.refl_tp EqTp.symm_tp EqTp.trans_tp
@@ -398,6 +439,9 @@ theorem subst_all :
   case Id' => grind [WfTp.Id', EqTp.cong_Id]
   case univ => grind [WfSb.wf_dom, EqSb.wf_dom, WfTp.univ]
   case el => grind [WfTp.el, EqTp.cong_el]
+  case empty => grind [WfSb.wf_dom, EqSb.wf_dom, WfTp.empty]
+  case unit => grind [WfSb.wf_dom, EqSb.wf_dom, WfTp.unit]
+  case bool => grind [WfSb.wf_dom, EqSb.wf_dom, WfTp.bool]
   case symm_tp => grind [EqSb.symm]
   case lam' => grind [WfTm.lam', EqTm.cong_lam']
   case app' ihA _ _ _ =>
@@ -444,7 +488,16 @@ theorem subst_all :
             (autosubst% this)
       all_goals grind
   case code => grind [WfTm.code, EqTm.cong_code]
+  case emptyRec' => grind [WfTp.empty, WfTm.emptyRec', EqTm.cong_emptyRec', WfSb.wf_dom, EqSb.wf_dom]
+  case star => grind [WfSb.wf_dom, EqSb.wf_dom, WfTm.star]
+  case unitRec' => grind [WfTp.unit, WfTm.unitRec', EqTm.cong_unitRec', WfSb.wf_dom, EqSb.wf_dom]
+  case btrue => grind [WfSb.wf_dom, EqSb.wf_dom, WfTm.btrue]
+  case bfalse => grind [WfSb.wf_dom, EqSb.wf_dom, WfTm.bfalse]
+  case boolRec' => grind [WfTp.bool, WfTm.boolRec', EqTm.cong_boolRec', WfSb.wf_dom, EqSb.wf_dom]
   case conv => grind [WfTm.conv, EqTm.conv_eq]
+  case cong_emptyRec' => grind [WfTp.empty, EqTm.cong_emptyRec', WfSb.wf_dom, EqSb.wf_dom]
+  case cong_unitRec' => grind [WfTp.unit, EqTm.cong_unitRec', WfSb.wf_dom, EqSb.wf_dom]
+  case cong_boolRec' => grind [WfTp.bool, EqTm.cong_boolRec', WfSb.wf_dom, EqSb.wf_dom]
   case cong_idRec' A t _ _ _ _ _ ihA iht ihtt' ihC _ _ _ _ _ σσ' _ =>
     -- Note: copy-pasted from above.
     have σ := σσ'.wf_left
@@ -499,6 +552,24 @@ theorem subst_all :
       · exact autosubst% WfTp.Id' Aσ (iht.1 σ) (iht.1 σ)
       · exact autosubst% WfTm.refl' Aσ (iht.1 σ)
     all_goals grind
+  case unitRec_star =>
+    rename_i ihM _ _ _ σσ' ihr
+    have σ := σσ'.wf_left
+    apply (EqTm.unitRec_star (ihM.1 (wfSb_up_unit σ)) (ihr.1 σ)).trans_tm' ?_ (ihr.2 σσ')
+    have := ihM.1 (wfSb_snoc σ (.unit σ.wf_cod) (.unit σ.wf_dom) (.star σ.wf_dom))
+    exact autosubst% this
+  case boolRec_btrue =>
+    rename_i ihM _ _ _ σσ' iht ihf
+    have σ := σσ'.wf_left
+    apply (EqTm.boolRec_btrue (ihM.1 (wfSb_up_bool σ)) (iht.1 σ) (ihf.1 σ)).trans_tm' ?_ (iht.2 σσ')
+    have := ihM.1 (wfSb_snoc σ (.bool σ.wf_cod) (.bool σ.wf_dom) (.btrue σ.wf_dom))
+    exact autosubst% this
+  case boolRec_bfalse =>
+    rename_i ihM _ _ _ σσ' iht ihf
+    have σ := σσ'.wf_left
+    apply (EqTm.boolRec_bfalse (ihM.1 (wfSb_up_bool σ)) (iht.1 σ) (ihf.1 σ)).trans_tm' ?_ (ihf.2 σσ')
+    have := ihM.1 (wfSb_snoc σ (.bool σ.wf_cod) (.bool σ.wf_dom) (.bfalse σ.wf_dom))
+    exact autosubst% this
   case code_el iha _ _ _ eq =>
     have aσ' := iha.1 eq.wf_right
     have := aσ'.le_univMax

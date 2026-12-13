@@ -206,6 +206,9 @@ theorem EqTm.cong_snd_pair {Γ A B p p' l l'} :
 
 attribute [gcongr] EqTm.cong_refl
 attribute [gcongr] EqTm.cong_idRec
+attribute [gcongr] EqTm.cong_emptyRec'
+attribute [gcongr] EqTm.cong_unitRec'
+attribute [gcongr] EqTm.cong_boolRec'
 
 /-! ## Lemmas for substitution -/
 

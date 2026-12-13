@@ -17,12 +17,16 @@ private def isExprCtor (nm : Lean.Name) : Bool :=
   nm == ``Expr.bvar || nm == ``Expr.ax || nm == ``Expr.pi || nm == ``Expr.lam ||
   nm == ``Expr.app || nm == ``Expr.sigma || nm == ``Expr.pair || nm == ``Expr.fst ||
   nm == ``Expr.snd || nm == ``Expr.Id || nm == ``Expr.refl || nm == ``Expr.idRec ||
-  nm == ``Expr.univ || nm == ``Expr.el || nm == ``Expr.code
+  nm == ``Expr.univ || nm == ``Expr.el || nm == ``Expr.code ||
+  nm == ``Expr.empty || nm == ``Expr.emptyRec ||
+  nm == ``Expr.unit || nm == ``Expr.star || nm == ``Expr.unitRec ||
+  nm == ``Expr.bool || nm == ``Expr.btrue || nm == ``Expr.bfalse || nm == ``Expr.boolRec
 
 private def isValCtor (nm : Lean.Name) : Bool :=
   nm == ``Val.pi || nm == ``Val.lam || nm == ``Val.sigma || nm == ``Val.pair ||
   nm == ``Val.Id || nm == ``Val.refl || nm == ``Val.univ || nm == ``Val.el ||
-  nm == ``Val.code || nm == ``Val.neut
+  nm == ``Val.code || nm == ``Val.empty || nm == ``Val.unit || nm == ``Val.star ||
+  nm == ``Val.bool || nm == ``Val.btrue || nm == ``Val.bfalse || nm == ``Val.neut
 
 /-- Fast WHNF for `SynthLean.Expr`: skips `Meta.whnf` when already constructor-headed. -/
 def whnfExpr (e : Q(Expr $χ)) : Lean.MetaM Q(Expr $χ) :=
@@ -127,6 +131,24 @@ partial def evalTp (env : Q(List (Val $χ))) (T' : Q(Expr $χ)) :
       cases T.inv_univ
       have := T.le_univMax
       exact ValEqTp.univ env.wf_dom (by omega)
+    )⟩
+  | ~q(.empty) =>
+    return ⟨q(.empty), q(by as_aux_lemma =>
+      introv env T
+      cases T.inv_empty
+      exact ValEqTp.empty env.wf_dom
+    )⟩
+  | ~q(.unit) =>
+    return ⟨q(.unit), q(by as_aux_lemma =>
+      introv env T
+      cases T.inv_unit
+      exact ValEqTp.unit env.wf_dom
+    )⟩
+  | ~q(.bool) =>
+    return ⟨q(.bool), q(by as_aux_lemma =>
+      introv env T
+      cases T.inv_bool
+      exact ValEqTp.bool env.wf_dom
     )⟩
   | T => throwError "expected a type, got{Lean.indentExpr T}"
 
@@ -264,6 +286,59 @@ partial def evalTm (env : Q(List (Val $χ))) (t' : Q(Expr $χ)) :
       have := t.le_univMax
       apply ValEqTm.code (by omega) ($vApost env A)
     )⟩
+  | ~q(.emptyRec $M $e) => do
+    let ⟨ve, vepost⟩ ← evalTm q($env) q($e)
+    let ⟨v, vpost⟩ ← evalEmptyRec q(.of_expr $env $M) q($ve)
+    return ⟨v, q(by as_aux_lemma =>
+      introv env rec
+      have ⟨M, e, eq⟩ := rec.inv_emptyRec
+      apply ValEqTm.conv_tp _ (eq.subst env.wf_sb).symm_tp
+      rw [Expr.subst_toSb_subst]
+      apply $vpost (ClosEqTp.clos_tp (A := .empty) env (.refl_tp (.empty env.wf_dom)) M) ($vepost env e)
+    )⟩
+  | ~q(.star) =>
+    return ⟨q(.star), q(by as_aux_lemma =>
+      introv env t
+      obtain ⟨rfl, eq⟩ := t.inv_star
+      exact (ValEqTm.star env.wf_dom).conv_tp (eq.subst env.wf_sb).symm_tp
+    )⟩
+  | ~q(.unitRec $M $r $u) => do
+    let ⟨vr, vrpost⟩ ← evalTm q($env) q($r)
+    let ⟨vu, vupost⟩ ← evalTm q($env) q($u)
+    let ⟨v, vpost⟩ ← evalUnitRec q(.of_expr $env $M) q($vr) q($vu)
+    return ⟨v, q(by as_aux_lemma =>
+      introv env rec
+      have ⟨M, r, u, eq⟩ := rec.inv_unitRec
+      apply ValEqTm.conv_tp _ (eq.subst env.wf_sb).symm_tp
+      rw [Expr.subst_toSb_subst]
+      apply $vpost (ClosEqTp.clos_tp (A := .unit) env (.refl_tp (.unit env.wf_dom)) M)
+        (autosubst% $vrpost env r) ($vupost env u)
+    )⟩
+  | ~q(.btrue) =>
+    return ⟨q(.btrue), q(by as_aux_lemma =>
+      introv env t
+      obtain ⟨rfl, eq⟩ := t.inv_btrue
+      exact (ValEqTm.btrue env.wf_dom).conv_tp (eq.subst env.wf_sb).symm_tp
+    )⟩
+  | ~q(.bfalse) =>
+    return ⟨q(.bfalse), q(by as_aux_lemma =>
+      introv env t
+      obtain ⟨rfl, eq⟩ := t.inv_bfalse
+      exact (ValEqTm.bfalse env.wf_dom).conv_tp (eq.subst env.wf_sb).symm_tp
+    )⟩
+  | ~q(.boolRec $M $tb $fb $b) => do
+    let ⟨vt, vtpost⟩ ← evalTm q($env) q($tb)
+    let ⟨vf, vfpost⟩ ← evalTm q($env) q($fb)
+    let ⟨vb, vbpost⟩ ← evalTm q($env) q($b)
+    let ⟨v, vpost⟩ ← evalBoolRec q(.of_expr $env $M) q($vt) q($vf) q($vb)
+    return ⟨v, q(by as_aux_lemma =>
+      introv env rec
+      have ⟨M, tb, fb, b, eq⟩ := rec.inv_boolRec
+      apply ValEqTm.conv_tp _ (eq.subst env.wf_sb).symm_tp
+      rw [Expr.subst_toSb_subst]
+      apply $vpost (ClosEqTp.clos_tp (A := .bool) env (.refl_tp (.bool env.wf_dom)) M)
+        (autosubst% $vtpost env tb) (autosubst% $vfpost env fb) ($vbpost env b)
+    )⟩
   | t => throwError "expected a term, got{Lean.indentExpr t}"
 
 /-- Evaluate a type value in a new environment.
@@ -340,6 +415,21 @@ partial def evalValTp (env : Q(List (Val $χ))) (vT' : Q(Val $χ)) :
       apply ValEqTp.conv_tp _ (eq.subst env.wf_sb).symm_tp
       exact $vpost ($vapost env na)
     )⟩
+  | ~q(.empty) => return ⟨q(.empty), q(by as_aux_lemma =>
+      introv env vT
+      obtain ⟨rfl, eq⟩ := vT.inv_empty
+      exact (ValEqTp.empty env.wf_dom).conv_tp (eq.subst env.wf_sb).symm_tp
+    )⟩
+  | ~q(.unit) => return ⟨q(.unit), q(by as_aux_lemma =>
+      introv env vT
+      obtain ⟨rfl, eq⟩ := vT.inv_unit
+      exact (ValEqTp.unit env.wf_dom).conv_tp (eq.subst env.wf_sb).symm_tp
+    )⟩
+  | ~q(.bool) => return ⟨q(.bool), q(by as_aux_lemma =>
+      introv env vT
+      obtain ⟨rfl, eq⟩ := vT.inv_bool
+      exact (ValEqTp.bool env.wf_dom).conv_tp (eq.subst env.wf_sb).symm_tp
+    )⟩
   | vT => throwError "expected a normal type, got{Lean.indentExpr vT}"
 
 /-- Evaluate a term value in a new environment. -/
@@ -401,6 +491,27 @@ partial def evalValTm (env : Q(List (Val $χ))) (vt : Q(Val $χ)) :
       apply ValEqTm.conv_tp _ (eq.subst env.wf_sb).symm_tp
       have := eq.le_univMax
       apply ValEqTm.code (by omega) ($vApost env vA)
+    )⟩
+  | ~q(.star) => return ⟨q(.star), q(by as_aux_lemma =>
+      introv env vt
+      obtain ⟨rfl, eqt, eq⟩ := vt.inv_star
+      apply ValEqTm.conv_tm _ (eqt.subst env.wf_sb).symm_tm
+      apply ValEqTm.conv_tp _ (eq.subst env.wf_sb).symm_tp
+      exact ValEqTm.star env.wf_dom
+    )⟩
+  | ~q(.btrue) => return ⟨q(.btrue), q(by as_aux_lemma =>
+      introv env vt
+      obtain ⟨rfl, eqt, eq⟩ := vt.inv_btrue
+      apply ValEqTm.conv_tm _ (eqt.subst env.wf_sb).symm_tm
+      apply ValEqTm.conv_tp _ (eq.subst env.wf_sb).symm_tp
+      exact ValEqTm.btrue env.wf_dom
+    )⟩
+  | ~q(.bfalse) => return ⟨q(.bfalse), q(by as_aux_lemma =>
+      introv env vt
+      obtain ⟨rfl, eqt, eq⟩ := vt.inv_bfalse
+      apply ValEqTm.conv_tm _ (eqt.subst env.wf_sb).symm_tm
+      apply ValEqTm.conv_tp _ (eq.subst env.wf_sb).symm_tp
+      exact ValEqTm.bfalse env.wf_dom
     )⟩
   | ~q(.neut $n _) =>
     let ⟨v, vpost⟩ ← evalNeutTm q($env) q($n)
@@ -520,6 +631,51 @@ partial def evalNeutTm (env : Q(List (Val $χ))) (nt : Q(Neut $χ)) :
           ($cMpost env.eq_length vA vId cM)
       . rw [env.eq_length]; apply ValEqTp.Id_bvar vA va
       . exact autosubst% EqTp.refl_tp <| vId.wf_tp.subst (env.wf_sb.up w)
+    )⟩
+  | ~q(.emptyRec $cM $ne) =>
+    let ⟨vM, vMpost⟩ ← forceClosTp q(($env).length) q(.empty) q($cM)
+    let ⟨ve, vepost⟩ ← evalNeutTm q($env) q($ne)
+    let ⟨v, vpost⟩ ← evalEmptyRec q(.of_val $env $vM) q($ve)
+    return ⟨v, q(by as_aux_lemma =>
+      introv env nt
+      have ⟨_, _, cM, ne, eqt, eq⟩ := nt.inv_emptyRec
+      apply ValEqTm.conv_tm _ (eqt.subst env.wf_sb).symm_tm
+      apply ValEqTm.conv_tp _ (eq.subst env.wf_sb).symm_tp
+      rw [Expr.subst_toSb_subst]
+      apply $vpost _ ($vepost env ne)
+      exact ClosEqTp.clos_val_tp (A := .empty) env (.refl_tp (.empty env.wf_dom))
+        ($vMpost env.eq_length (.empty env.wf_cod) cM)
+    )⟩
+  | ~q(.unitRec $cM $vr $nu) =>
+    let ⟨vM, vMpost⟩ ← forceClosTp q(($env).length) q(.unit) q($cM)
+    let ⟨vr, vrpost⟩ ← evalValTm q($env) q($vr)
+    let ⟨vu, vupost⟩ ← evalNeutTm q($env) q($nu)
+    let ⟨v, vpost⟩ ← evalUnitRec q(.of_val $env $vM) q($vr) q($vu)
+    return ⟨v, q(by as_aux_lemma =>
+      introv env nt
+      have ⟨_, _, _, cM, vr, nu, eqt, eq⟩ := nt.inv_unitRec
+      apply ValEqTm.conv_tm _ (eqt.subst env.wf_sb).symm_tm
+      apply ValEqTm.conv_tp _ (eq.subst env.wf_sb).symm_tp
+      rw [Expr.subst_toSb_subst]
+      apply $vpost _ (autosubst% $vrpost env vr) ($vupost env nu)
+      exact ClosEqTp.clos_val_tp (A := .unit) env (.refl_tp (.unit env.wf_dom))
+        ($vMpost env.eq_length (.unit env.wf_cod) cM)
+    )⟩
+  | ~q(.boolRec $cM $vt $vf $nb) =>
+    let ⟨vM, vMpost⟩ ← forceClosTp q(($env).length) q(.bool) q($cM)
+    let ⟨vt, vtpost⟩ ← evalValTm q($env) q($vt)
+    let ⟨vf, vfpost⟩ ← evalValTm q($env) q($vf)
+    let ⟨vb, vbpost⟩ ← evalNeutTm q($env) q($nb)
+    let ⟨v, vpost⟩ ← evalBoolRec q(.of_val $env $vM) q($vt) q($vf) q($vb)
+    return ⟨v, q(by as_aux_lemma =>
+      introv env nt
+      have ⟨_, _, _, _, cM, vt, vf, nb, eqt, eq⟩ := nt.inv_boolRec
+      apply ValEqTm.conv_tm _ (eqt.subst env.wf_sb).symm_tm
+      apply ValEqTm.conv_tp _ (eq.subst env.wf_sb).symm_tp
+      rw [Expr.subst_toSb_subst]
+      apply $vpost _ (autosubst% $vtpost env vt) (autosubst% $vfpost env vf) ($vbpost env nb)
+      exact ClosEqTp.clos_val_tp (A := .bool) env (.refl_tp (.bool env.wf_dom))
+        ($vMpost env.eq_length (.bool env.wf_cod) cM)
     )⟩
   | vt => throwError "expected a normal term, got{Lean.indentExpr vt}"
 
@@ -883,6 +1039,96 @@ partial def evalIdRec (l : Q(Nat)) (cM : Q(Clos $χ)) (vr vh : Q(Val $χ)) :
       apply NeutEqTm.idRec (vA.conv_tp wA) (va.conv_tp wA |>.conv_tm teq.symm_tm) cM vr nh
     )⟩
   | vh => throwError "expected a normal form at type Id, got{Lean.indentExpr vh}"
+
+partial def evalEmptyRec (cM : Q(Clos $χ)) (ve : Q(Val $χ)) :
+    TypecheckerM ((v : Q(Val $χ)) × Q(∀ {E Δ M e l},
+      ClosEqTp E Δ 0 l .empty $cM M →
+      ValEqTm E Δ 0 $ve e .empty →
+      ValEqTm E Δ l $v (.emptyRec M e) (M.subst e.toSb))) := do
+  let key := (⟨cM⟩, ⟨ve⟩)
+  if let some (v, pf) := (← get).evalEmptyRec[key]? then return ⟨v, pf⟩
+  eventually (fun ⟨v, pf⟩ =>
+    modify fun st => { st with evalEmptyRec := st.evalEmptyRec.insert key (v, pf) }) do
+  match ve with
+  | ~q(.neut $ne _) => do
+    let ⟨vT, vTpost⟩ ← evalClosTp q($cM) q($ve)
+    return ⟨q(.neut (.emptyRec $cM $ne) $vT), q(by as_aux_lemma =>
+      introv cM ve
+      have ⟨_, ne⟩ := ve.inv_neut
+      exact ValEqTm.neut_tm ($vTpost cM ve) (NeutEqTm.emptyRec cM ne)
+    )⟩
+  | ve => throwError "expected a normal form at type Empty, got{Lean.indentExpr ve}"
+
+partial def evalUnitRec (cM : Q(Clos $χ)) (vr vu : Q(Val $χ)) :
+    TypecheckerM ((v : Q(Val $χ)) × Q(∀ {E Δ M r u l},
+      ClosEqTp E Δ 0 l .unit $cM M →
+      ValEqTm E Δ l $vr r (M.subst Expr.star.toSb) →
+      ValEqTm E Δ 0 $vu u .unit →
+      ValEqTm E Δ l $v (.unitRec M r u) (M.subst u.toSb))) := do
+  let key := (⟨cM⟩, ⟨vr⟩, ⟨vu⟩)
+  if let some (v, pf) := (← get).evalUnitRec[key]? then return ⟨v, pf⟩
+  eventually (fun ⟨v, pf⟩ =>
+    modify fun st => { st with evalUnitRec := st.evalUnitRec.insert key (v, pf) }) do
+  match vu with
+  | ~q(.star) =>
+    return ⟨vr, q(by as_aux_lemma =>
+      introv cM vr vu
+      have M := cM.wf_tp
+      have ⟨_, eqt, _⟩ := vu.inv_star
+      apply vr.conv_nf
+      · apply (EqTm.unitRec_star M vr.wf_tm).symm_tm.trans_tm
+        exact EqTm.cong_unitRec' (.refl_tp M) (.refl_tm vr.wf_tm) eqt.symm_tm
+      · exact M.subst_eq (EqSb.toSb eqt.symm_tm)
+    )⟩
+  | ~q(.neut $nu _) => do
+    let ⟨vT, vTpost⟩ ← evalClosTp q($cM) q($vu)
+    return ⟨q(.neut (.unitRec $cM $vr $nu) $vT), q(by as_aux_lemma =>
+      introv cM vr vu
+      have ⟨_, nu⟩ := vu.inv_neut
+      exact ValEqTm.neut_tm ($vTpost cM vu) (NeutEqTm.unitRec cM vr nu)
+    )⟩
+  | vu => throwError "expected a normal form at type Unit, got{Lean.indentExpr vu}"
+
+partial def evalBoolRec (cM : Q(Clos $χ)) (vt vf vb : Q(Val $χ)) :
+    TypecheckerM ((v : Q(Val $χ)) × Q(∀ {E Δ M t f b l},
+      ClosEqTp E Δ 0 l .bool $cM M →
+      ValEqTm E Δ l $vt t (M.subst Expr.btrue.toSb) →
+      ValEqTm E Δ l $vf f (M.subst Expr.bfalse.toSb) →
+      ValEqTm E Δ 0 $vb b .bool →
+      ValEqTm E Δ l $v (.boolRec M t f b) (M.subst b.toSb))) := do
+  let key := (⟨cM⟩, ⟨vt⟩, ⟨vf⟩, ⟨vb⟩)
+  if let some (v, pf) := (← get).evalBoolRec[key]? then return ⟨v, pf⟩
+  eventually (fun ⟨v, pf⟩ =>
+    modify fun st => { st with evalBoolRec := st.evalBoolRec.insert key (v, pf) }) do
+  match vb with
+  | ~q(.btrue) =>
+    return ⟨vt, q(by as_aux_lemma =>
+      introv cM vt vf vb
+      have M := cM.wf_tp
+      have ⟨_, eqt, _⟩ := vb.inv_btrue
+      apply vt.conv_nf
+      · apply (EqTm.boolRec_btrue M vt.wf_tm vf.wf_tm).symm_tm.trans_tm
+        exact EqTm.cong_boolRec' (.refl_tp M) (.refl_tm vt.wf_tm) (.refl_tm vf.wf_tm) eqt.symm_tm
+      · exact M.subst_eq (EqSb.toSb eqt.symm_tm)
+    )⟩
+  | ~q(.bfalse) =>
+    return ⟨vf, q(by as_aux_lemma =>
+      introv cM vt vf vb
+      have M := cM.wf_tp
+      have ⟨_, eqt, _⟩ := vb.inv_bfalse
+      apply vf.conv_nf
+      · apply (EqTm.boolRec_bfalse M vt.wf_tm vf.wf_tm).symm_tm.trans_tm
+        exact EqTm.cong_boolRec' (.refl_tp M) (.refl_tm vt.wf_tm) (.refl_tm vf.wf_tm) eqt.symm_tm
+      · exact M.subst_eq (EqSb.toSb eqt.symm_tm)
+    )⟩
+  | ~q(.neut $nb _) => do
+    let ⟨vT, vTpost⟩ ← evalClosTp q($cM) q($vb)
+    return ⟨q(.neut (.boolRec $cM $vt $vf $nb) $vT), q(by as_aux_lemma =>
+      introv cM vt vf vb
+      have ⟨_, nb⟩ := vb.inv_neut
+      exact ValEqTm.neut_tm ($vTpost cM vb) (NeutEqTm.boolRec cM vt vf nb)
+    )⟩
+  | vb => throwError "expected a normal form at type Bool, got{Lean.indentExpr vb}"
 
 end
 

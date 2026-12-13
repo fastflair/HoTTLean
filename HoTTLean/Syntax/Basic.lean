@@ -44,6 +44,24 @@ inductive Expr where
   | el (a : Expr)
   /-- Code from a type. -/
   | code (A : Expr)
+  /-- Empty type (level 0). -/
+  | empty
+  /-- Eliminator for the empty type. -/
+  | emptyRec (M e : Expr)
+  /-- Unit type (level 0). -/
+  | unit
+  /-- Unique constructor of the unit type. -/
+  | star
+  /-- Eliminator for the unit type. -/
+  | unitRec (M r u : Expr)
+  /-- Boolean type (level 0). -/
+  | bool
+  /-- Boolean `true` constructor. -/
+  | btrue
+  /-- Boolean `false` constructor. -/
+  | bfalse
+  /-- Eliminator for the boolean type (`t` for `btrue`, `f` for `bfalse`). -/
+  | boolRec (M t f b : Expr)
   deriving Inhabited, Repr, Lean.ToExpr
 
 @[simp]

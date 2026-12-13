@@ -57,7 +57,7 @@ noncomputable def interpSigInt : Interpretation s.SigInt s where
     | .tm (l := l) _ t, l', _ => if eq : l = l' then some (eq ▸ t) else none
     | .ty (l := l) _ A, l', _ => if eq : l + 1 = l' then some (eq ▸ s.code (by get_elem_tactic) A) else none
 
-variable [s.PiSeq] [s.SigSeq] [s.IdSeq]
+variable [s.PiSeq] [s.SigSeq] [s.IdSeq] [s.FiniteSeq]
 
 theorem interpSigInt_wf : s.interpSigInt.Wf s.thyInt where
   ax := @fun

@@ -294,8 +294,8 @@ structure Interpretation (χ : Type*) (s : UHomSeq 𝒞) where
 namespace Interpretation
 
 variable {s : UHomSeq 𝒞} {χ : Type*} (I : Interpretation χ s)
-variable [s.PiSeq] [s.SigSeq] [s.IdSeq]
-open UHomSeq PiSeq SigSeq IdSeq
+variable [s.PiSeq] [s.SigSeq] [s.IdSeq] [s.FiniteSeq]
+open UHomSeq PiSeq SigSeq IdSeq FiniteSeq
 
 mutual
 /- Recall: cannot have `ofCtx` appearing in the output types
@@ -332,6 +332,15 @@ def ofType (Γ : s.CObj) (l : Nat) :
     let A ← ofTerm Γ (l+1) t
     Part.assert (A ≫ s[l+1].tp = (s.homSucc l).wkU Γ.1) fun A_tp => do
     return s.el llen A A_tp
+  | .empty, _ =>
+    Part.assert (l = 0) fun l0 => do
+    return l0 ▸ s.empty
+  | .unit, _ =>
+    Part.assert (l = 0) fun l0 => do
+    return l0 ▸ s.unit
+  | .bool, _ =>
+    Part.assert (l = 0) fun l0 => do
+    return l0 ▸ s.bool
   | _, _ => .none
 
 def ofTerm (Γ : s.CObj) (l : Nat) :
@@ -397,6 +406,36 @@ def ofTerm (Γ : s.CObj) (l : Nat) :
     Part.assert (0 < l) fun lpos => do
     let A ← ofType Γ (l-1) t
     return cast (by congr 3; omega) <| s.code (by omega) A
+  | .emptyRec M e, llen => do
+    let M ← ofType (Γ.snoc (by get_elem_tactic) s.empty) l M
+    let e ← ofTerm Γ 0 e
+    Part.assert (e ≫ s[0].tp = s.empty) fun he => do
+    return s.emptyRec l llen M e he
+  | .star, _ =>
+    Part.assert (l = 0) fun l0 => do
+    return l0 ▸ s.star
+  | .unitRec M r u, llen => do
+    let M ← ofType (Γ.snoc (by get_elem_tactic) s.unit) l M
+    let r ← ofTerm Γ l r
+    Part.assert (r ≫ s[l].tp = s[0].sec s.unit s.star FiniteSeq.star_tp ≫ M) fun hr => do
+    let u ← ofTerm Γ 0 u
+    Part.assert (u ≫ s[0].tp = s.unit) fun hu => do
+    return s.unitRec l llen M r hr u hu
+  | .btrue, _ =>
+    Part.assert (l = 0) fun l0 => do
+    return l0 ▸ s.btrue
+  | .bfalse, _ =>
+    Part.assert (l = 0) fun l0 => do
+    return l0 ▸ s.bfalse
+  | .boolRec M t f b, llen => do
+    let M ← ofType (Γ.snoc (by get_elem_tactic) s.bool) l M
+    let t ← ofTerm Γ l t
+    Part.assert (t ≫ s[l].tp = s[0].sec s.bool s.btrue FiniteSeq.btrue_tp ≫ M) fun ht => do
+    let f ← ofTerm Γ l f
+    Part.assert (f ≫ s[l].tp = s[0].sec s.bool s.bfalse FiniteSeq.bfalse_tp ≫ M) fun hf => do
+    let b ← ofTerm Γ 0 b
+    Part.assert (b ≫ s[0].tp = s.bool) fun hb => do
+    return s.boolRec l llen M t ht f hf b hb
   | _, _ => .none
 
 end
@@ -450,6 +489,21 @@ theorem mem_ofType_el {Γ l t} {llen : l < s.length + 1} {x} :
     ∃ A_tp : A ≫ s[l+1].tp = (s.homSucc l).wkU Γ.1,
     x = s.el llen A A_tp := by
   dsimp only [ofType]; simp_part
+
+@[simp]
+theorem mem_ofType_empty {Γ l} {llen : l < s.length + 1} {x} :
+    x ∈ I.ofType Γ l .empty llen ↔ ∃ l0 : l = 0, x = l0 ▸ s.empty := by
+  dsimp only [ofType]; simp_part; exact exists_congr fun _ => by subst l; simp_part
+
+@[simp]
+theorem mem_ofType_unit {Γ l} {llen : l < s.length + 1} {x} :
+    x ∈ I.ofType Γ l .unit llen ↔ ∃ l0 : l = 0, x = l0 ▸ s.unit := by
+  dsimp only [ofType]; simp_part; exact exists_congr fun _ => by subst l; simp_part
+
+@[simp]
+theorem mem_ofType_bool {Γ l} {llen : l < s.length + 1} {x} :
+    x ∈ I.ofType Γ l .bool llen ↔ ∃ l0 : l = 0, x = l0 ▸ s.bool := by
+  dsimp only [ofType]; simp_part; exact exists_congr fun _ => by subst l; simp_part
 
 @[simp]
 theorem ofTerm_bvar {Γ l i} {llen : l < s.length + 1} :
@@ -699,6 +753,15 @@ theorem mem_ofType_ofTerm_subst' {full}
   case univ.left =>
     obtain ⟨rfl, H⟩ := I.mem_ofType_univ.1 H; simp at H llen; subst H
     simp only [Expr.subst, mem_ofType_univ, exists_true_left, UHom.comp_wkU]
+  case empty.left =>
+    obtain ⟨rfl, H⟩ := I.mem_ofType_empty.1 H; simp at H; subst H
+    simp only [Expr.subst, mem_ofType_empty, exists_true_left, FiniteSeq.comp_empty]
+  case unit.left =>
+    obtain ⟨rfl, H⟩ := I.mem_ofType_unit.1 H; simp at H; subst H
+    simp only [Expr.subst, mem_ofType_unit, exists_true_left, FiniteSeq.comp_unit]
+  case bool.left =>
+    obtain ⟨rfl, H⟩ := I.mem_ofType_bool.1 H; simp at H; subst H
+    simp only [Expr.subst, mem_ofType_bool, exists_true_left, FiniteSeq.comp_bool]
 
   case ax =>
     simp only [Expr.subst, mem_ofTerm_ax] at H ⊢
@@ -782,6 +845,53 @@ theorem mem_ofType_ofTerm_subst' {full}
     obtain ⟨A, hA, rfl⟩ := H; clear H
     simp only [Expr.subst, UHomSeq.comp_code, mem_ofTerm_code]
     refine ⟨_, rfl, _, (ihA (by omega) σ).1 hA, ?_⟩; simp
+  case emptyRec ihM ihe =>
+    dsimp only [ofTerm] at H; simp_part at H
+    obtain ⟨M', hM, e', he, e_tp, rfl⟩ := H
+    simp only [Expr.subst, ofTerm]; simp_part
+    refine ⟨_, ?_, _, (ihe (by get_elem_tactic) σ).2 he, by simp [e_tp], FiniteSeq.comp_emptyRec ..⟩
+    rw [← CSb.up_toSb (eq := FiniteSeq.comp_empty sσ)]
+    exact (ihM llen (σ.up (by get_elem_tactic) s.empty s.empty (FiniteSeq.comp_empty sσ))).1 hM
+  case star =>
+    dsimp only [ofTerm] at H; simp_part at H
+    obtain ⟨rfl, H⟩ := H; simp at H; subst H
+    simp only [Expr.subst, ofTerm]; simp_part
+    simp
+  case unitRec ihM ihr ihu =>
+    dsimp only [ofTerm] at H; simp_part at H
+    obtain ⟨M', hM, r', hr, r_tp, u', hu, u_tp, rfl⟩ := H
+    simp only [Expr.subst, ofTerm]; simp_part
+    refine ⟨_, ?_, _, (ihr llen σ).2 hr, ?_, _, (ihu (by get_elem_tactic) σ).2 hu, by simp [u_tp],
+      FiniteSeq.comp_unitRec ..⟩
+    · rw [← CSb.up_toSb (eq := FiniteSeq.comp_unit sσ)]
+      exact (ihM llen (σ.up (by get_elem_tactic) s.unit s.unit (FiniteSeq.comp_unit sσ))).1 hM
+    · rw [Category.assoc, r_tp, ← Category.assoc, ← Category.assoc]
+      congr 1
+      apply (s[0].disp_pullback s.unit).hom_ext <;> simp
+  case btrue =>
+    dsimp only [ofTerm] at H; simp_part at H
+    obtain ⟨rfl, H⟩ := H; simp at H; subst H
+    simp only [Expr.subst, ofTerm]; simp_part
+    simp
+  case bfalse =>
+    dsimp only [ofTerm] at H; simp_part at H
+    obtain ⟨rfl, H⟩ := H; simp at H; subst H
+    simp only [Expr.subst, ofTerm]; simp_part
+    simp
+  case boolRec ihM iht ihf ihb =>
+    dsimp only [ofTerm] at H; simp_part at H
+    obtain ⟨M', hM, t', ht, t_tp, f', hf, f_tp, b', hb, b_tp, rfl⟩ := H
+    simp only [Expr.subst, ofTerm]; simp_part
+    refine ⟨_, ?_, _, (iht llen σ).2 ht, ?_, _, (ihf llen σ).2 hf, ?_, _,
+      (ihb (by get_elem_tactic) σ).2 hb, by simp [b_tp], FiniteSeq.comp_boolRec ..⟩
+    · rw [← CSb.up_toSb (eq := FiniteSeq.comp_bool sσ)]
+      exact (ihM llen (σ.up (by get_elem_tactic) s.bool s.bool (FiniteSeq.comp_bool sσ))).1 hM
+    · rw [Category.assoc, t_tp, ← Category.assoc, ← Category.assoc]
+      congr 1
+      apply (s[0].disp_pullback s.bool).hom_ext <;> simp
+    · rw [Category.assoc, f_tp, ← Category.assoc, ← Category.assoc]
+      congr 1
+      apply (s[0].disp_pullback s.bool).hom_ext <;> simp
 
 -- FIXME: I think `_ ∈ ofType/ofTerm _ l .. ⇒ l < s.length + 1`,
 -- so we should be able to drop that argument everywhere;
@@ -895,6 +1005,146 @@ theorem WfCtxIH.snoc {Γ A l} : I.WfTpIH Γ l A → I.WfCtxIH ((A, l) :: Γ)
 
 theorem WfTpIH.univ {Γ l} (_ : l < univMax) : I.WfCtxIH Γ → I.WfTpIH Γ (l + 1) (Expr.univ l)
   | ⟨_, hΓ⟩ => ⟨_, hΓ, by get_elem_tactic, _, I.mem_ofType_univ.2 ⟨rfl, rfl⟩⟩
+
+theorem WfTpIH.empty {Γ} : I.WfCtxIH Γ → I.WfTpIH Γ 0 .empty
+  | ⟨_, hΓ⟩ => ⟨_, hΓ, by get_elem_tactic, _, I.mem_ofType_empty.2 ⟨rfl, rfl⟩⟩
+
+theorem WfTpIH.unit {Γ} : I.WfCtxIH Γ → I.WfTpIH Γ 0 .unit
+  | ⟨_, hΓ⟩ => ⟨_, hΓ, by get_elem_tactic, _, I.mem_ofType_unit.2 ⟨rfl, rfl⟩⟩
+
+theorem WfTpIH.bool {Γ} : I.WfCtxIH Γ → I.WfTpIH Γ 0 .bool
+  | ⟨_, hΓ⟩ => ⟨_, hΓ, by get_elem_tactic, _, I.mem_ofType_bool.2 ⟨rfl, rfl⟩⟩
+
+theorem WfTmIH.star {Γ} : I.WfCtxIH Γ → I.WfTmIH Γ 0 .unit .star
+  | ⟨_, hΓ⟩ => ⟨_, hΓ, by get_elem_tactic, _, I.mem_ofType_unit.2 ⟨rfl, rfl⟩,
+      s.star, by dsimp only [ofTerm]; simp_part, FiniteSeq.star_tp⟩
+
+theorem WfTmIH.btrue {Γ} : I.WfCtxIH Γ → I.WfTmIH Γ 0 .bool .btrue
+  | ⟨_, hΓ⟩ => ⟨_, hΓ, by get_elem_tactic, _, I.mem_ofType_bool.2 ⟨rfl, rfl⟩,
+      s.btrue, by dsimp only [ofTerm]; simp_part, FiniteSeq.btrue_tp⟩
+
+theorem WfTmIH.bfalse {Γ} : I.WfCtxIH Γ → I.WfTmIH Γ 0 .bool .bfalse
+  | ⟨_, hΓ⟩ => ⟨_, hΓ, by get_elem_tactic, _, I.mem_ofType_bool.2 ⟨rfl, rfl⟩,
+      s.bfalse, by dsimp only [ofTerm]; simp_part, FiniteSeq.bfalse_tp⟩
+
+theorem EqTmIH.emptyRec {Γ M M' e e' l} :
+    I.EqTpIH ((.empty, 0) :: Γ) l M M' →
+    I.EqTmIH Γ 0 .empty e e' →
+    I.EqTmIH Γ l (M.subst e.toSb) (.emptyRec M e) (.emptyRec M' e')
+  | ⟨_, hΓM, llen, sM, hM, hM'⟩, ⟨_, hΓ, _, _, hE, se, he, he', hetp⟩ => by
+    obtain ⟨_, hΓ₁, _, _, hE₁, rfl⟩ := I.mem_ofCtx_snoc.1 hΓM
+    cases Part.mem_unique hΓ hΓ₁
+    obtain ⟨_, hEeq⟩ := I.mem_ofType_empty.1 hE; simp at hEeq; subst hEeq
+    obtain ⟨_, hEeq₁⟩ := I.mem_ofType_empty.1 hE₁; simp at hEeq₁; subst hEeq₁
+    have hMe := I.mem_ofType_toSb (by get_elem_tactic) he hetp hM
+    refine ⟨_, hΓ, llen, _, hMe, s.emptyRec l llen sM se hetp, ?_, ?_, FiniteSeq.emptyRec_tp ..⟩
+    · dsimp only [ofTerm]; simp_part; exact ⟨_, hM, _, he, hetp, rfl⟩
+    · dsimp only [ofTerm]; simp_part; exact ⟨_, hM', _, he', hetp, rfl⟩
+
+theorem EqTmIH.unitRec {Γ M M' r r' u u' l} :
+    I.EqTpIH ((.unit, 0) :: Γ) l M M' →
+    I.EqTmIH Γ l (M.subst Expr.star.toSb) r r' →
+    I.EqTmIH Γ 0 .unit u u' →
+    I.EqTmIH Γ l (M.subst u.toSb) (.unitRec M r u) (.unitRec M' r' u')
+  | ⟨_, hΓM, llen, sM, hM, hM'⟩, ⟨sΓ, hΓr, _, _, hMs, sr, hr, hr', hrtp⟩,
+    ⟨_, hΓ, _, _, hU, su, hu, hu', hutp⟩ => by
+    obtain ⟨_, hΓ₁, _, _, hU₁, rfl⟩ := I.mem_ofCtx_snoc.1 hΓM
+    cases Part.mem_unique hΓ₁ hΓr
+    cases Part.mem_unique hΓ hΓr
+    obtain ⟨_, hUeq⟩ := I.mem_ofType_unit.1 hU; simp at hUeq; subst hUeq
+    obtain ⟨_, hUeq₁⟩ := I.mem_ofType_unit.1 hU₁; simp at hUeq₁; subst hUeq₁
+    have hstar : s.star ∈ I.ofTerm sΓ 0 .star := by
+      dsimp only [ofTerm]; simp_part
+    have hMs' := I.mem_ofType_toSb (by omega) hstar FiniteSeq.star_tp hM
+    cases Part.mem_unique hMs hMs'
+    have hMu := I.mem_ofType_toSb (by omega) hu hutp hM
+    refine ⟨_, hΓ, llen, _, hMu, s.unitRec l llen sM sr hrtp su hutp, ?_, ?_, FiniteSeq.unitRec_tp ..⟩
+    · dsimp only [ofTerm]; simp_part; exact ⟨_, hM, _, hr, hrtp, _, hu, hutp, rfl⟩
+    · dsimp only [ofTerm]; simp_part; exact ⟨_, hM', _, hr', hrtp, _, hu', hutp, rfl⟩
+
+theorem EqTmIH.unitRec_star {Γ M r l} :
+    I.WfTpIH ((.unit, 0) :: Γ) l M →
+    I.WfTmIH Γ l (M.subst Expr.star.toSb) r →
+    I.EqTmIH Γ l (M.subst Expr.star.toSb) (.unitRec M r .star) r
+  | ⟨_, hΓM, llen, sM, hM⟩, ⟨sΓ, hΓ, _, _, hMs, sr, hr, hrtp⟩ => by
+    obtain ⟨_, hΓ₁, _, _, hU₁, rfl⟩ := I.mem_ofCtx_snoc.1 hΓM
+    cases Part.mem_unique hΓ₁ hΓ
+    obtain ⟨_, hUeq₁⟩ := I.mem_ofType_unit.1 hU₁; simp at hUeq₁; subst hUeq₁
+    have hstar : s.star ∈ I.ofTerm sΓ 0 .star := by
+      dsimp only [ofTerm]; simp_part
+    have hMs' := I.mem_ofType_toSb (by omega) hstar FiniteSeq.star_tp hM
+    cases Part.mem_unique hMs hMs'
+    refine ⟨_, hΓ, llen, _, hMs, sr, ?_, hr, hrtp⟩
+    dsimp only [ofTerm]; simp_part
+    exact ⟨_, hM, _, hr, hrtp, _, rfl, FiniteSeq.star_tp, (FiniteSeq.unitRec_star ..).symm⟩
+
+theorem EqTmIH.boolRec {Γ M M' t t' f f' b b' l} :
+    I.EqTpIH ((.bool, 0) :: Γ) l M M' →
+    I.EqTmIH Γ l (M.subst Expr.btrue.toSb) t t' →
+    I.EqTmIH Γ l (M.subst Expr.bfalse.toSb) f f' →
+    I.EqTmIH Γ 0 .bool b b' →
+    I.EqTmIH Γ l (M.subst b.toSb) (.boolRec M t f b) (.boolRec M' t' f' b')
+  | ⟨_, hΓM, llen, sM, hM, hM'⟩, ⟨sΓ, hΓt, _, _, hMt, st, ht, ht', http⟩,
+    ⟨_, hΓf, _, _, hMf, sf, hf, hf', hftp⟩, ⟨_, hΓ, _, _, hB, sb, hb, hb', hbtp⟩ => by
+    obtain ⟨_, hΓ₁, _, _, hB₁, rfl⟩ := I.mem_ofCtx_snoc.1 hΓM
+    cases Part.mem_unique hΓ₁ hΓt
+    cases Part.mem_unique hΓf hΓt
+    cases Part.mem_unique hΓ hΓt
+    obtain ⟨_, hBeq⟩ := I.mem_ofType_bool.1 hB; simp at hBeq; subst hBeq
+    obtain ⟨_, hBeq₁⟩ := I.mem_ofType_bool.1 hB₁; simp at hBeq₁; subst hBeq₁
+    have htrue : s.btrue ∈ I.ofTerm sΓ 0 .btrue := by
+      dsimp only [ofTerm]; simp_part
+    have hfalse : s.bfalse ∈ I.ofTerm sΓ 0 .bfalse := by
+      dsimp only [ofTerm]; simp_part
+    cases Part.mem_unique hMt (I.mem_ofType_toSb (by omega) htrue FiniteSeq.btrue_tp hM)
+    cases Part.mem_unique hMf (I.mem_ofType_toSb (by omega) hfalse FiniteSeq.bfalse_tp hM)
+    have hMb := I.mem_ofType_toSb (by omega) hb hbtp hM
+    refine ⟨_, hΓ, llen, _, hMb, s.boolRec l llen sM st http sf hftp sb hbtp,
+      ?_, ?_, FiniteSeq.boolRec_tp ..⟩
+    · dsimp only [ofTerm]; simp_part; exact ⟨_, hM, _, ht, http, _, hf, hftp, _, hb, hbtp, rfl⟩
+    · dsimp only [ofTerm]; simp_part; exact ⟨_, hM', _, ht', http, _, hf', hftp, _, hb', hbtp, rfl⟩
+
+theorem EqTmIH.boolRec_btrue {Γ M t f l} :
+    I.WfTpIH ((.bool, 0) :: Γ) l M →
+    I.WfTmIH Γ l (M.subst Expr.btrue.toSb) t →
+    I.WfTmIH Γ l (M.subst Expr.bfalse.toSb) f →
+    I.EqTmIH Γ l (M.subst Expr.btrue.toSb) (.boolRec M t f .btrue) t
+  | ⟨_, hΓM, llen, sM, hM⟩, ⟨sΓ, hΓ, _, _, hMt, st, ht, http⟩, ⟨_, hΓf, _, _, hMf, sf, hf, hftp⟩ => by
+    obtain ⟨_, hΓ₁, _, _, hB₁, rfl⟩ := I.mem_ofCtx_snoc.1 hΓM
+    cases Part.mem_unique hΓ₁ hΓ
+    cases Part.mem_unique hΓf hΓ
+    obtain ⟨_, hBeq₁⟩ := I.mem_ofType_bool.1 hB₁; simp at hBeq₁; subst hBeq₁
+    have htrue : s.btrue ∈ I.ofTerm sΓ 0 .btrue := by
+      dsimp only [ofTerm]; simp_part
+    have hfalse : s.bfalse ∈ I.ofTerm sΓ 0 .bfalse := by
+      dsimp only [ofTerm]; simp_part
+    cases Part.mem_unique hMt (I.mem_ofType_toSb (by omega) htrue FiniteSeq.btrue_tp hM)
+    cases Part.mem_unique hMf (I.mem_ofType_toSb (by omega) hfalse FiniteSeq.bfalse_tp hM)
+    refine ⟨_, hΓ, llen, _, hMt, st, ?_, ht, http⟩
+    dsimp only [ofTerm]; simp_part
+    exact ⟨_, hM, _, ht, http, _, hf, hftp, _, rfl, FiniteSeq.btrue_tp,
+      (FiniteSeq.boolRec_btrue ..).symm⟩
+
+theorem EqTmIH.boolRec_bfalse {Γ M t f l} :
+    I.WfTpIH ((.bool, 0) :: Γ) l M →
+    I.WfTmIH Γ l (M.subst Expr.btrue.toSb) t →
+    I.WfTmIH Γ l (M.subst Expr.bfalse.toSb) f →
+    I.EqTmIH Γ l (M.subst Expr.bfalse.toSb) (.boolRec M t f .bfalse) f
+  | ⟨_, hΓM, llen, sM, hM⟩, ⟨sΓ, hΓt, _, _, hMt, st, ht, http⟩, ⟨_, hΓ, _, _, hMf, sf, hf, hftp⟩ => by
+    obtain ⟨_, hΓ₁, _, _, hB₁, rfl⟩ := I.mem_ofCtx_snoc.1 hΓM
+    cases Part.mem_unique hΓ₁ hΓt
+    cases Part.mem_unique hΓ hΓt
+    obtain ⟨_, hBeq₁⟩ := I.mem_ofType_bool.1 hB₁; simp at hBeq₁; subst hBeq₁
+    have htrue : s.btrue ∈ I.ofTerm sΓ 0 .btrue := by
+      dsimp only [ofTerm]; simp_part
+    have hfalse : s.bfalse ∈ I.ofTerm sΓ 0 .bfalse := by
+      dsimp only [ofTerm]; simp_part
+    cases Part.mem_unique hMt (I.mem_ofType_toSb (by omega) htrue FiniteSeq.btrue_tp hM)
+    cases Part.mem_unique hMf (I.mem_ofType_toSb (by omega) hfalse FiniteSeq.bfalse_tp hM)
+    refine ⟨_, hΓ, llen, _, hMf, sf, ?_, hf, hftp⟩
+    dsimp only [ofTerm]; simp_part
+    exact ⟨_, hM, _, ht, http, _, hf, hftp, _, rfl, FiniteSeq.bfalse_tp,
+      (FiniteSeq.boolRec_bfalse ..).symm⟩
 
 theorem EqTpIH.pi {Γ A A' B B' l l'} :
     I.EqTpIH Γ l A A' → I.EqTpIH ((A, l) :: Γ) l' B B' →
@@ -1256,6 +1506,9 @@ theorem ofType_ofTerm_sound :
   case Id' => exact fun _ _ _ h1 h2 h3 => (h1.refl.Id h2.refl h3.refl).left
   case univ => exact fun _ => .univ
   case el => exact fun _ h1 => (EqTpIH.el h1.refl).left
+  case empty => exact fun _ => .empty
+  case unit => exact fun _ => .unit
+  case bool => exact fun _ => .bool
 
   case cong_pi' => exact fun _ _ _ _ _ _ => .pi
   case cong_sigma' => exact fun _ _ _ _ _ _ => .sigma
@@ -1277,6 +1530,13 @@ theorem ofType_ofTerm_sound :
   case idRec' => exact fun _ _ _ _ _ _ _ h1 h2 h3 h4 h5 =>
     (h1.refl.idRec h2.refl h3.refl h4.refl h5.refl).left
   case code => exact fun h _ h1 => (EqTmIH.code h h1.refl).left
+  case emptyRec' => exact fun _ _ h1 h2 => (EqTmIH.emptyRec h1.refl h2.refl).left
+  case star => exact fun _ => .star
+  case unitRec' => exact fun _ _ _ h1 h2 h3 => (EqTmIH.unitRec h1.refl h2.refl h3.refl).left
+  case btrue => exact fun _ => .btrue
+  case bfalse => exact fun _ => .bfalse
+  case boolRec' => exact fun _ _ _ _ h1 h2 h3 h4 =>
+    (EqTmIH.boolRec h1.refl h2.refl h3.refl h4.refl).left
   case conv => exact fun _ _ h1 h2 => (h1.refl.conv h2).left
 
   case cong_lam' => exact fun _ _ _ _ _ _ => .lam
@@ -1287,10 +1547,16 @@ theorem ofType_ofTerm_sound :
   case cong_refl' => exact fun _ _ _ => .refl_tm
   case cong_idRec' => exact fun _ _ _ _ _ _ _ _ _ => .idRec
   case cong_code => exact fun h _ => .code h
+  case cong_emptyRec' => exact fun _ _ => .emptyRec
+  case cong_unitRec' => exact fun _ _ _ => .unitRec
+  case cong_boolRec' => exact fun _ _ _ _ => .boolRec
   case app_lam' => exact fun _ _ _ _ _ _ => .app_lam
   case fst_pair' => exact fun _ _ _ _ _ h1 h2 h3 => (EqTmIH.fst_snd_pair h1 h2 h3).1
   case snd_pair' => exact fun _ _ _ _ _ h1 h2 h3 => (EqTmIH.fst_snd_pair h1 h2 h3).2
   case idRec_refl' => exact fun _ _ _ _ _ => .idRec_refl
+  case unitRec_star => exact fun _ _ => .unitRec_star
+  case boolRec_btrue => exact fun _ _ _ => .boolRec_btrue
+  case boolRec_bfalse => exact fun _ _ _ => .boolRec_bfalse
   case lam_app' => exact fun _ _ _ _ _ => .lam_app
   case pair_fst_snd' => exact fun _ _ _ _ _ => .pair_fst_snd
   case code_el => exact fun _ => .code_el
@@ -1445,6 +1711,40 @@ theorem ofType_ofTerm_of_ax_le {I J : Interpretation χ s}
     rw [mem_ofTerm_code] at h ⊢
     rcases h with ⟨i, rfl, t', ht', heq⟩
     exact ⟨i, rfl, t', ihA.1 _ _ _ _ ht', heq⟩
+  | empty =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h ⊢; exact h,
+      fun _ _ _ _ h => by simp [ofTerm] at h⟩
+  | emptyRec M e ihM ihe =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    dsimp only [ofTerm] at h ⊢; simp_part at h ⊢
+    rcases h with ⟨M', hM', e', he', e_tp, rfl⟩
+    exact ⟨M', ihM.1 _ _ _ _ hM', e', ihe.2 _ _ _ _ he', e_tp, rfl⟩
+  | unit =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h ⊢; exact h,
+      fun _ _ _ _ h => by simp [ofTerm] at h⟩
+  | star =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h,
+      fun _ _ _ _ h => by simp [ofTerm] at h ⊢; exact h⟩
+  | unitRec M r u ihM ihr ihu =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    dsimp only [ofTerm] at h ⊢; simp_part at h ⊢
+    rcases h with ⟨M', hM', r', hr', r_tp, u', hu', u_tp, rfl⟩
+    exact ⟨M', ihM.1 _ _ _ _ hM', r', ihr.2 _ _ _ _ hr', r_tp, u', ihu.2 _ _ _ _ hu', u_tp, rfl⟩
+  | bool =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h ⊢; exact h,
+      fun _ _ _ _ h => by simp [ofTerm] at h⟩
+  | btrue =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h,
+      fun _ _ _ _ h => by simp [ofTerm] at h ⊢; exact h⟩
+  | bfalse =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h,
+      fun _ _ _ _ h => by simp [ofTerm] at h ⊢; exact h⟩
+  | boolRec M t f b ihM iht ihf ihb =>
+    refine ⟨fun _ _ _ _ h => by simp [ofType] at h, fun Γ l llen st h => ?_⟩
+    dsimp only [ofTerm] at h ⊢; simp_part at h ⊢
+    rcases h with ⟨M', hM', t', ht', t_tp, f', hf', f_tp, b', hb', b_tp, rfl⟩
+    exact ⟨M', ihM.1 _ _ _ _ hM', t', iht.2 _ _ _ _ ht', t_tp,
+      f', ihf.2 _ _ _ _ hf', f_tp, b', ihb.2 _ _ _ _ hb', b_tp, rfl⟩
 
 omit Iwf in
 theorem ofType_of_ax_le {I J : Interpretation χ s}

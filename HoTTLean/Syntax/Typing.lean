@@ -110,6 +110,18 @@ inductive WfTp : Ctx χ → Nat → Expr χ → Prop
     Γ ⊢[l+1] A : .univ l →
     Γ ⊢[l] .el A
 
+  | empty {Γ} :
+    WfCtx Γ →
+    Γ ⊢[0] .empty
+
+  | unit {Γ} :
+    WfCtx Γ →
+    Γ ⊢[0] .unit
+
+  | bool {Γ} :
+    WfCtx Γ →
+    Γ ⊢[0] .bool
+
 /-- The two types are equal at the specified universe level. -/
 inductive EqTp : Ctx χ → Nat → Expr χ → Expr χ → Prop
   -- Congruences
@@ -223,6 +235,36 @@ inductive WfTm : Ctx χ → Nat → Expr χ → Expr χ → Prop
     Γ ⊢[l] A →
     Γ ⊢[l+1] .code A : .univ l
 
+  | emptyRec' {Γ M e l} :
+    (.empty, 0) :: Γ ⊢[l] M →
+    Γ ⊢[0] e : .empty →
+    Γ ⊢[l] .emptyRec M e : M.subst e.toSb
+
+  | star {Γ} :
+    WfCtx Γ →
+    Γ ⊢[0] .star : .unit
+
+  | unitRec' {Γ M r u l} :
+    (.unit, 0) :: Γ ⊢[l] M →
+    Γ ⊢[l] r : M.subst Expr.star.toSb →
+    Γ ⊢[0] u : .unit →
+    Γ ⊢[l] .unitRec M r u : M.subst u.toSb
+
+  | btrue {Γ} :
+    WfCtx Γ →
+    Γ ⊢[0] .btrue : .bool
+
+  | bfalse {Γ} :
+    WfCtx Γ →
+    Γ ⊢[0] .bfalse : .bool
+
+  | boolRec' {Γ M t f b l} :
+    (.bool, 0) :: Γ ⊢[l] M →
+    Γ ⊢[l] t : M.subst Expr.btrue.toSb →
+    Γ ⊢[l] f : M.subst Expr.bfalse.toSb →
+    Γ ⊢[0] b : .bool →
+    Γ ⊢[l] .boolRec M t f b : M.subst b.toSb
+
   -- Conversion
   | conv {Γ A A' t l} :
     Γ ⊢[l] t : A →
@@ -290,6 +332,24 @@ inductive EqTm : Ctx χ → Nat → Expr χ → Expr χ → Expr χ → Prop
     Γ ⊢[l] A ≡ A' →
     Γ ⊢[l+1] .code A ≡ .code A' : .univ l
 
+  | cong_emptyRec' {Γ M M' e e' l} :
+    (.empty, 0) :: Γ ⊢[l] M ≡ M' →
+    Γ ⊢[0] e ≡ e' : .empty →
+    Γ ⊢[l] .emptyRec M e ≡ .emptyRec M' e' : M.subst e.toSb
+
+  | cong_unitRec' {Γ M M' r r' u u' l} :
+    (.unit, 0) :: Γ ⊢[l] M ≡ M' →
+    Γ ⊢[l] r ≡ r' : M.subst Expr.star.toSb →
+    Γ ⊢[0] u ≡ u' : .unit →
+    Γ ⊢[l] .unitRec M r u ≡ .unitRec M' r' u' : M.subst u.toSb
+
+  | cong_boolRec' {Γ M M' t t' f f' b b' l} :
+    (.bool, 0) :: Γ ⊢[l] M ≡ M' →
+    Γ ⊢[l] t ≡ t' : M.subst Expr.btrue.toSb →
+    Γ ⊢[l] f ≡ f' : M.subst Expr.bfalse.toSb →
+    Γ ⊢[0] b ≡ b' : .bool →
+    Γ ⊢[l] .boolRec M t f b ≡ .boolRec M' t' f' b' : M.subst b.toSb
+
   -- Reductions
   | app_lam' {Γ A B t u l l'} :
     Γ ⊢[l] A →
@@ -318,6 +378,23 @@ inductive EqTm : Ctx χ → Nat → Expr χ → Expr χ → Expr χ → Prop
     (.Id (A.subst Expr.wk) (t.subst Expr.wk) (.bvar 0), l) :: (A, l) :: Γ ⊢[l'] M →
     Γ ⊢[l'] r : M.subst (.snoc t.toSb <| .refl t) →
     Γ ⊢[l'] .idRec l t M r t (.refl t) ≡ r : M.subst (.snoc t.toSb <| .refl t)
+
+  | unitRec_star {Γ M r l} :
+    (.unit, 0) :: Γ ⊢[l] M →
+    Γ ⊢[l] r : M.subst Expr.star.toSb →
+    Γ ⊢[l] .unitRec M r .star ≡ r : M.subst Expr.star.toSb
+
+  | boolRec_btrue {Γ M t f l} :
+    (.bool, 0) :: Γ ⊢[l] M →
+    Γ ⊢[l] t : M.subst Expr.btrue.toSb →
+    Γ ⊢[l] f : M.subst Expr.bfalse.toSb →
+    Γ ⊢[l] .boolRec M t f .btrue ≡ t : M.subst Expr.btrue.toSb
+
+  | boolRec_bfalse {Γ M t f l} :
+    (.bool, 0) :: Γ ⊢[l] M →
+    Γ ⊢[l] t : M.subst Expr.btrue.toSb →
+    Γ ⊢[l] f : M.subst Expr.bfalse.toSb →
+    Γ ⊢[l] .boolRec M t f .bfalse ≡ f : M.subst Expr.bfalse.toSb
 
   -- Expansions
   | lam_app' {Γ A B f l l'} :

@@ -417,3 +417,108 @@ class IdSeq (s : UHomSeq Ctx) where
 abbrev idIntro := @IdSeq.idIntro
 abbrev idElim := @IdSeq.idElim
 
+/-! ## Finite types (`Empty`, `Unit`, `Bool`) -/
+
+/-- Level-0 finite types (`Empty`, `Unit`, `Bool`) with large eliminators into any universe `j`. -/
+class FiniteSeq (s : UHomSeq Ctx) where
+  empty (s) {Γ : Ctx} : Γ ⟶ (s[0]'(by get_elem_tactic)).Ty
+  comp_empty {Δ Γ : Ctx} (σ : Δ ⟶ Γ) : σ ≫ empty (Γ := Γ) = empty (Γ := Δ)
+  emptyRec (s) (j : Nat) (jlen : j < s.length + 1 := by get_elem_tactic) {Γ : Ctx}
+    (M : (s[0]'(by get_elem_tactic)).ext (empty (Γ := Γ)) ⟶ s[j].Ty)
+    (e : Γ ⟶ (s[0]'(by get_elem_tactic)).Tm)
+    (he : e ≫ (s[0]'(by get_elem_tactic)).tp = empty (Γ := Γ)) : Γ ⟶ s[j].Tm
+  emptyRec_tp {j jlen Γ} (M e he) :
+    emptyRec j jlen M e he ≫ s[j].tp = (s[0]'(by get_elem_tactic)).sec (empty (Γ := Γ)) e he ≫ M
+  comp_emptyRec {j jlen Δ Γ} (σ : Δ ⟶ Γ) (M e he) :
+    σ ≫ emptyRec j jlen M e he =
+      emptyRec j jlen
+        ((s[0]'(by get_elem_tactic)).substWk σ (empty (Γ := Γ)) (empty (Γ := Δ)) (comp_empty σ) ≫ M)
+        (σ ≫ e) (by rw [Category.assoc, he, comp_empty])
+
+  unit (s) {Γ : Ctx} : Γ ⟶ (s[0]'(by get_elem_tactic)).Ty
+  comp_unit {Δ Γ : Ctx} (σ : Δ ⟶ Γ) : σ ≫ unit (Γ := Γ) = unit (Γ := Δ)
+  star (s) {Γ : Ctx} : Γ ⟶ (s[0]'(by get_elem_tactic)).Tm
+  star_tp {Γ : Ctx} : star (Γ := Γ) ≫ (s[0]'(by get_elem_tactic)).tp = unit (Γ := Γ)
+  comp_star {Δ Γ : Ctx} (σ : Δ ⟶ Γ) : σ ≫ star (Γ := Γ) = star (Γ := Δ)
+  unitRec (s) (j : Nat) (jlen : j < s.length + 1 := by get_elem_tactic) {Γ : Ctx}
+    (M : (s[0]'(by get_elem_tactic)).ext (unit (Γ := Γ)) ⟶ s[j].Ty)
+    (r : Γ ⟶ s[j].Tm)
+    (hr : r ≫ s[j].tp = (s[0]'(by get_elem_tactic)).sec (unit (Γ := Γ)) (star (Γ := Γ)) star_tp ≫ M)
+    (u : Γ ⟶ (s[0]'(by get_elem_tactic)).Tm)
+    (hu : u ≫ (s[0]'(by get_elem_tactic)).tp = unit (Γ := Γ)) : Γ ⟶ s[j].Tm
+  unitRec_tp {j jlen Γ} (M r hr u hu) :
+    unitRec j jlen M r hr u hu ≫ s[j].tp = (s[0]'(by get_elem_tactic)).sec (unit (Γ := Γ)) u hu ≫ M
+  unitRec_star {j jlen Γ} (M r hr) :
+    unitRec j jlen M r hr (star (Γ := Γ)) star_tp = r
+  comp_unitRec {j jlen Δ Γ} (σ : Δ ⟶ Γ) (M r hr u hu) :
+    σ ≫ unitRec j jlen M r hr u hu =
+      unitRec j jlen
+        ((s[0]'(by get_elem_tactic)).substWk σ (unit (Γ := Γ)) (unit (Γ := Δ)) (comp_unit σ) ≫ M)
+        (σ ≫ r)
+        (by
+          rw [Category.assoc, hr, ← Category.assoc, ← Category.assoc]
+          congr 1
+          apply ((s[0]'(by get_elem_tactic)).disp_pullback (unit (Γ := Γ))).hom_ext
+          · simp [comp_star]
+          · simp)
+        (σ ≫ u) (by rw [Category.assoc, hu, comp_unit])
+
+  bool (s) {Γ : Ctx} : Γ ⟶ (s[0]'(by get_elem_tactic)).Ty
+  comp_bool {Δ Γ : Ctx} (σ : Δ ⟶ Γ) : σ ≫ bool (Γ := Γ) = bool (Γ := Δ)
+  btrue (s) {Γ : Ctx} : Γ ⟶ (s[0]'(by get_elem_tactic)).Tm
+  btrue_tp {Γ : Ctx} : btrue (Γ := Γ) ≫ (s[0]'(by get_elem_tactic)).tp = bool (Γ := Γ)
+  comp_btrue {Δ Γ : Ctx} (σ : Δ ⟶ Γ) : σ ≫ btrue (Γ := Γ) = btrue (Γ := Δ)
+  bfalse (s) {Γ : Ctx} : Γ ⟶ (s[0]'(by get_elem_tactic)).Tm
+  bfalse_tp {Γ : Ctx} : bfalse (Γ := Γ) ≫ (s[0]'(by get_elem_tactic)).tp = bool (Γ := Γ)
+  comp_bfalse {Δ Γ : Ctx} (σ : Δ ⟶ Γ) : σ ≫ bfalse (Γ := Γ) = bfalse (Γ := Δ)
+  boolRec (s) (j : Nat) (jlen : j < s.length + 1 := by get_elem_tactic) {Γ : Ctx}
+    (M : (s[0]'(by get_elem_tactic)).ext (bool (Γ := Γ)) ⟶ s[j].Ty)
+    (t : Γ ⟶ s[j].Tm)
+    (ht : t ≫ s[j].tp = (s[0]'(by get_elem_tactic)).sec (bool (Γ := Γ)) (btrue (Γ := Γ)) btrue_tp ≫ M)
+    (f : Γ ⟶ s[j].Tm)
+    (hf : f ≫ s[j].tp = (s[0]'(by get_elem_tactic)).sec (bool (Γ := Γ)) (bfalse (Γ := Γ)) bfalse_tp ≫ M)
+    (b : Γ ⟶ (s[0]'(by get_elem_tactic)).Tm)
+    (hb : b ≫ (s[0]'(by get_elem_tactic)).tp = bool (Γ := Γ)) : Γ ⟶ s[j].Tm
+  boolRec_tp {j jlen Γ} (M t ht f hf b hb) :
+    boolRec j jlen M t ht f hf b hb ≫ s[j].tp = (s[0]'(by get_elem_tactic)).sec (bool (Γ := Γ)) b hb ≫ M
+  boolRec_btrue {j jlen Γ} (M t ht f hf) :
+    boolRec j jlen M t ht f hf (btrue (Γ := Γ)) btrue_tp = t
+  boolRec_bfalse {j jlen Γ} (M t ht f hf) :
+    boolRec j jlen M t ht f hf (bfalse (Γ := Γ)) bfalse_tp = f
+  comp_boolRec {j jlen Δ Γ} (σ : Δ ⟶ Γ) (M t ht f hf b hb) :
+    σ ≫ boolRec j jlen M t ht f hf b hb =
+      boolRec j jlen
+        ((s[0]'(by get_elem_tactic)).substWk σ (bool (Γ := Γ)) (bool (Γ := Δ)) (comp_bool σ) ≫ M)
+        (σ ≫ t)
+        (by
+          rw [Category.assoc, ht, ← Category.assoc, ← Category.assoc]
+          congr 1
+          apply ((s[0]'(by get_elem_tactic)).disp_pullback (bool (Γ := Γ))).hom_ext
+          · simp [comp_btrue]
+          · simp)
+        (σ ≫ f)
+        (by
+          rw [Category.assoc, hf, ← Category.assoc, ← Category.assoc]
+          congr 1
+          apply ((s[0]'(by get_elem_tactic)).disp_pullback (bool (Γ := Γ))).hom_ext
+          · simp [comp_bfalse]
+          · simp)
+        (σ ≫ b) (by rw [Category.assoc, hb, comp_bool])
+
+attribute [simp] FiniteSeq.comp_empty FiniteSeq.emptyRec_tp
+  FiniteSeq.comp_unit FiniteSeq.star_tp FiniteSeq.comp_star
+  FiniteSeq.unitRec_tp FiniteSeq.unitRec_star
+  FiniteSeq.comp_bool FiniteSeq.btrue_tp FiniteSeq.comp_btrue
+  FiniteSeq.bfalse_tp FiniteSeq.comp_bfalse
+  FiniteSeq.boolRec_tp FiniteSeq.boolRec_btrue FiniteSeq.boolRec_bfalse
+
+abbrev empty := @FiniteSeq.empty
+abbrev emptyRec := @FiniteSeq.emptyRec
+abbrev unit := @FiniteSeq.unit
+abbrev star := @FiniteSeq.star
+abbrev unitRec := @FiniteSeq.unitRec
+abbrev bool := @FiniteSeq.bool
+abbrev btrue := @FiniteSeq.btrue
+abbrev bfalse := @FiniteSeq.bfalse
+abbrev boolRec := @FiniteSeq.boolRec
+

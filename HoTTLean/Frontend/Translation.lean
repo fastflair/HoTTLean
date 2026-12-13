@@ -57,6 +57,8 @@ We use the term translator iff this returns `false`. -/
 def isType : Lean.Expr → Bool
   | .mdata _ e => isType e
   | .sort .. | .forallE .. => true
+  | .const ``Empty [] | .const ``Unit [] | .const ``Bool [] => true
+  | .const ``PUnit [l] => l.normalize.toNat == some 1
   | _ => false
 
 /-- Make the SynthLean term
@@ -102,6 +104,10 @@ partial def translateAsTp (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)
       let #[x] := xs | throwError "internal error (forall tp)"
       withBinder x <| translateAsTp B
     return ⟨max l l', q(.pi $l $l' $A $B)⟩
+  | .const ``Empty [] => return ⟨0, q(.empty)⟩
+  | .const ``Unit [] => return ⟨0, q(.unit)⟩
+  | .const ``PUnit [_] => return ⟨0, q(.unit)⟩
+  | .const ``Bool [] => return ⟨0, q(.bool)⟩
   | _ => throwError "internal error: should fail `isType`{indentExpr e}"
 
 partial def translateAsTm (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)) := do
@@ -187,6 +193,60 @@ partial def translateAsTm (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)
       let ⟨_, b⟩ ← translateAsTm b
       let ⟨_, h⟩ ← translateAsTm h
       return ⟨l', q(.idRec $l $a $M $r $b $h)⟩
+    if e.isAppOfArity' ``Empty.rec 2 || e.isAppOfArity' ``Empty.casesOn 2 then
+      let #[M, t] := e.getAppArgs | throwError "internal error (Empty.rec)"
+      let ⟨l, M⟩ ← match M with
+        | .lam n ty body bi =>
+          withLocalDecl n bi ty fun x => withBinder x <| translateAsTp (body.instantiate1 x)
+        | _ =>
+          withLocalDeclD `x (.const ``Empty []) fun x => withBinder x <| translateAsTp (.app M x)
+      let ⟨_, t⟩ ← translateAsTm t
+      return ⟨l, q(.emptyRec $M $t)⟩
+    if e.isAppOfArity' ``PUnit.rec 3 then
+      let #[M, r, u] := e.getAppArgs | throwError "internal error (PUnit.rec)"
+      let ⟨l, M⟩ ← match M with
+        | .lam n ty body bi =>
+          withLocalDecl n bi ty fun x => withBinder x <| translateAsTp (body.instantiate1 x)
+        | _ =>
+          withLocalDeclD `x (.const ``Unit []) fun x => withBinder x <| translateAsTp (.app M x)
+      let ⟨_, r⟩ ← translateAsTm r
+      let ⟨_, u⟩ ← translateAsTm u
+      return ⟨l, q(.unitRec $M $r $u)⟩
+    if e.isAppOfArity' ``PUnit.casesOn 3 then
+      -- Note: Lean's `PUnit.casesOn` takes `(motive) (t : PUnit) (unit : motive PUnit.unit)`.
+      let #[M, u, r] := e.getAppArgs | throwError "internal error (PUnit.casesOn)"
+      let ⟨l, M⟩ ← match M with
+        | .lam n ty body bi =>
+          withLocalDecl n bi ty fun x => withBinder x <| translateAsTp (body.instantiate1 x)
+        | _ =>
+          withLocalDeclD `x (.const ``Unit []) fun x => withBinder x <| translateAsTp (.app M x)
+      let ⟨_, r⟩ ← translateAsTm r
+      let ⟨_, u⟩ ← translateAsTm u
+      return ⟨l, q(.unitRec $M $r $u)⟩
+    if e.isAppOfArity' ``Bool.rec 4 then
+      -- Note: Lean's `Bool.rec` takes `(motive) (false : motive false) (true : motive true) (t : Bool)`.
+      let #[M, f, t, b] := e.getAppArgs | throwError "internal error (Bool.rec)"
+      let ⟨l, M⟩ ← match M with
+        | .lam n ty body bi =>
+          withLocalDecl n bi ty fun x => withBinder x <| translateAsTp (body.instantiate1 x)
+        | _ =>
+          withLocalDeclD `x (.const ``Bool []) fun x => withBinder x <| translateAsTp (.app M x)
+      let ⟨_, t⟩ ← translateAsTm t
+      let ⟨_, f⟩ ← translateAsTm f
+      let ⟨_, b⟩ ← translateAsTm b
+      return ⟨l, q(.boolRec $M $t $f $b)⟩
+    if e.isAppOfArity' ``Bool.casesOn 4 then
+      -- Note: Lean's `Bool.casesOn` takes `(motive) (t : Bool) (false : motive false) (true : motive true)`.
+      let #[M, b, f, t] := e.getAppArgs | throwError "internal error (Bool.casesOn)"
+      let ⟨l, M⟩ ← match M with
+        | .lam n ty body bi =>
+          withLocalDecl n bi ty fun x => withBinder x <| translateAsTp (body.instantiate1 x)
+        | _ =>
+          withLocalDeclD `x (.const ``Bool []) fun x => withBinder x <| translateAsTp (.app M x)
+      let ⟨_, t⟩ ← translateAsTm t
+      let ⟨_, f⟩ ← translateAsTm f
+      let ⟨_, b⟩ ← translateAsTm b
+      return ⟨l, q(.boolRec $M $t $f $b)⟩
     let fnTp ← inferType fn
     let ⟨_, fn⟩ ← translateAsTm fn
     let ⟨l, arg⟩ ← translateAsTm arg
@@ -208,6 +268,16 @@ partial def translateAsTm (e : Lean.Expr) : TranslateM (Nat × Q(Expr Lean.Name)
   | .const `Identity [l] =>
     let l ← getSortLevel l.succ
     return ⟨l + 1, mkId _ l⟩
+  | .const ``Unit.unit [] =>
+    return ⟨0, q(.star)⟩
+  | .const ``PUnit.unit [l] => do
+    let 0 ← getSortLevel l
+      | throwError "unsupported universe level for PUnit.unit{indentExpr e}"
+    return ⟨0, q(.star)⟩
+  | .const ``Bool.true [] =>
+    return ⟨0, q(.btrue)⟩
+  | .const ``Bool.false [] =>
+    return ⟨0, q(.bfalse)⟩
   | .const nm [] =>
     let eTp ← inferType e
     let .sort l ← inferType eTp | throwError "internal error (sort)"

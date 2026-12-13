@@ -62,6 +62,12 @@ inductive Val where
   | pair (l l' : Nat) (t u : Val)
   | refl (t : Val)
   | code (A : Val)
+  | empty
+  | unit
+  | star
+  | bool
+  | btrue
+  | bfalse
   /-- A neutral form at the given type. -/
   | neut (n : Neut) (A : Val)
   deriving Inhabited
@@ -77,6 +83,9 @@ inductive Neut where
   | fst (l l' : Nat) (p : Neut)
   | snd (l l' : Nat) (p : Neut)
   | idRec (l : Nat) (A a : Val) (M : Clos) (r : Val) (h : Neut)
+  | emptyRec (M : Clos) (e : Neut)
+  | unitRec (M : Clos) (r : Val) (u : Neut)
+  | boolRec (M : Clos) (t f : Val) (b : Neut)
   deriving Inhabited
 
 /-- Recall that given `Γ.A ⊢ b : B` and a substitution `Δ ⊢ env : Γ`,
@@ -122,6 +131,15 @@ inductive ValEqTp : Ctx χ → Nat → Val χ → Expr χ → Prop
   | el {Γ na a l} :
     NeutEqTm Γ (l + 1) na a (.univ l) →
     ValEqTp Γ l (.el na) (.el a)
+  | empty {Γ} :
+    WfCtx E Γ →
+    ValEqTp Γ 0 .empty .empty
+  | unit {Γ} :
+    WfCtx E Γ →
+    ValEqTp Γ 0 .unit .unit
+  | bool {Γ} :
+    WfCtx E Γ →
+    ValEqTp Γ 0 .bool .bool
   | conv_tp {Γ vA A A' l} :
     ValEqTp Γ l vA A →
     E ∣ Γ ⊢[l] A ≡ A' →
@@ -146,6 +164,15 @@ inductive ValEqTm : Ctx χ → Nat → Val χ → Expr χ → Expr χ → Prop
     l < univMax →
     ValEqTp Γ l vA A →
     ValEqTm Γ (l + 1) (.code vA) (.code A) (.univ l)
+  | star {Γ} :
+    WfCtx E Γ →
+    ValEqTm Γ 0 .star .star .unit
+  | btrue {Γ} :
+    WfCtx E Γ →
+    ValEqTm Γ 0 .btrue .btrue .bool
+  | bfalse {Γ} :
+    WfCtx E Γ →
+    ValEqTm Γ 0 .bfalse .bfalse .bool
   | neut_tm {Γ vA A vn n l} :
     ValEqTp Γ l vA A →
     NeutEqTm Γ l vn n A →
@@ -184,6 +211,21 @@ inductive NeutEqTm : Ctx χ → Nat → Neut χ → Expr χ → Expr χ → Prop
     ValEqTm Γ l' vr r (M.subst (.snoc a.toSb <| .refl a)) →
     NeutEqTm Γ l nh h (.Id A a b) →
     NeutEqTm Γ l' (.idRec l vA va cM vr nh) (.idRec l a M r b h) (M.subst (.snoc b.toSb h))
+  | emptyRec {Γ cM M ne e l} :
+    ClosEqTp Γ 0 l .empty cM M →
+    NeutEqTm Γ 0 ne e .empty →
+    NeutEqTm Γ l (.emptyRec cM ne) (.emptyRec M e) (M.subst e.toSb)
+  | unitRec {Γ cM M vr r nu u l} :
+    ClosEqTp Γ 0 l .unit cM M →
+    ValEqTm Γ l vr r (M.subst Expr.star.toSb) →
+    NeutEqTm Γ 0 nu u .unit →
+    NeutEqTm Γ l (.unitRec cM vr nu) (.unitRec M r u) (M.subst u.toSb)
+  | boolRec {Γ cM M vt t vf f nb b l} :
+    ClosEqTp Γ 0 l .bool cM M →
+    ValEqTm Γ l vt t (M.subst Expr.btrue.toSb) →
+    ValEqTm Γ l vf f (M.subst Expr.bfalse.toSb) →
+    NeutEqTm Γ 0 nb b .bool →
+    NeutEqTm Γ l (.boolRec cM vt vf nb) (.boolRec M t f b) (M.subst b.toSb)
   | conv_neut {Γ A A' vn n n' l} :
     NeutEqTm Γ l vn n A →
     E ∣ Γ ⊢[l] n ≡ n' : A →
@@ -349,6 +391,9 @@ private theorem wf_expr :
     have := this.conv_ctx (EqCtx.refl Aenv.wf_ctx |>.snoc Aenv)
     exact this.conv Benv
   case nil => apply WfSb.terminal; assumption
+  case emptyRec => exact WfTm.emptyRec' ‹_› ‹_›
+  case unitRec => exact WfTm.unitRec' ‹_› ‹_› ‹_›
+  case boolRec => exact WfTm.boolRec' ‹_› ‹_› ‹_› ‹_›
   grind_cases
 
 theorem ValEqTp.wf_tp {Γ l vA A} (h : ValEqTp E Γ l vA A) : E ∣ Γ ⊢[l] A :=
@@ -412,6 +457,12 @@ private theorem conv_ctx_all :
   all_goals intros
   case ax => apply NeutEqTm.ax <;> grind [EqCtx.wf_right]
   case univ => grind [ValEqTp.univ, EqCtx.wf_right]
+  case empty => grind [ValEqTp.empty, EqCtx.wf_right]
+  case unit => grind [ValEqTp.unit, EqCtx.wf_right]
+  case bool => grind [ValEqTp.bool, EqCtx.wf_right]
+  case star => grind [ValEqTm.star, EqCtx.wf_right]
+  case btrue => grind [ValEqTm.btrue, EqCtx.wf_right]
+  case bfalse => grind [ValEqTm.bfalse, EqCtx.wf_right]
   case pair B _ _ _ _ _ eq =>
     apply ValEqTm.pair (B.conv_ctx (eq.snoc <| EqTp.refl_tp B.wf_binder)) <;> grind
   case bvar lk _ eq =>
@@ -490,6 +541,12 @@ private theorem wk_all :
     rw [Expr.subst_of_isClosed _ Al.2.1] at this ⊢
     apply NeutEqTm.ax <;> grind [WfCtx.snoc]
   case univ => grind [ValEqTp.univ, WfCtx.snoc]
+  case empty => grind [ValEqTp.empty, WfCtx.snoc]
+  case unit => grind [ValEqTp.unit, WfCtx.snoc]
+  case bool => grind [ValEqTp.bool, WfCtx.snoc]
+  case star => grind [ValEqTm.star, WfCtx.snoc]
+  case btrue => grind [ValEqTm.btrue, WfCtx.snoc]
+  case bfalse => grind [ValEqTm.bfalse, WfCtx.snoc]
   case conv_tp => grind [ValEqTp.conv_tp, EqTp.subst, WfSb.wk]
   case pair B _ _ iht ihu _ _ C =>
     have := B.subst (WfSb.wk C |>.up B.wf_binder)
@@ -508,6 +565,12 @@ private theorem wk_all :
       (autosubst% ihM C)
       (autosubst% ihr C)
       (ihh C)
+  case emptyRec ihM ihe _ _ C =>
+    exact autosubst% NeutEqTm.emptyRec (autosubst% ihM C) (ihe C)
+  case unitRec ihM ihr ihu _ _ C =>
+    exact autosubst% NeutEqTm.unitRec (autosubst% ihM C) (autosubst% ihr C) (ihu C)
+  case boolRec ihM iht ihf ihb _ _ C =>
+    exact autosubst% NeutEqTm.boolRec (autosubst% ihM C) (autosubst% iht C) (autosubst% ihf C) (ihb C)
   case conv_neut => grind [NeutEqTm.conv_neut, EqTp.subst, EqTm.subst, WfSb.wk]
   case clos_tp Aeq B ihE _ _ C =>
     have := Aeq.subst (WfSb.wk C)

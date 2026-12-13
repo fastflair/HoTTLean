@@ -70,6 +70,8 @@ where
   | .univ l => l + 1
   | .el a => go Γ a - 1
   | .code A => go Γ A + 1
+  | .empty | .unit | .star | .bool | .btrue | .bfalse => 0
+  | .emptyRec M _ | .unitRec M _ _ | .boolRec M _ _ _ => go (0 :: Γ) M
 
 theorem eq_synthLvl :
     (∀ {Γ l A}, E ∣ Γ ⊢[l] A → l = synthLvl Γ A) ∧
@@ -114,6 +116,12 @@ noncomputable def synthTp (Γ : Ctx χ) : Expr χ → Expr χ
   | .refl t => .Id (synthTp Γ t) t t
   | .idRec _ _ M _ u h => M.subst (.snoc u.toSb h)
   | .code A => .univ (synthLvl Γ A)
+  | .emptyRec M e => M.subst e.toSb
+  | .star => .unit
+  | .unitRec M _ u => M.subst u.toSb
+  | .btrue => .bool
+  | .bfalse => .bool
+  | .boolRec M _ _ b => M.subst b.toSb
   | _ => default
 
 attribute [local grind .] synthTp EqTp.symm_tp EqTp.trans_tp EqTp.refl_tp in
@@ -144,6 +152,12 @@ theorem WfTm.tp_eq_synthTp : ∀ {Γ l A t}, E ∣ Γ ⊢[l] t : A → E ∣ Γ 
     apply EqTp.refl_tp <| C.subst <| WfSb.snoc (WfSb.toSb ..) ..
     all_goals (try autosubst); grind [WfTp.Id_bvar, WfTp.wf_ctx]
   case code => grind [WfTp.lvl_eq_synthLvl, WfTp.univ, WfTp.wf_ctx]
+  case emptyRec' => grind [WfTp.subst, WfSb.toSb]
+  case star => grind [WfTp.unit]
+  case unitRec' => grind [WfTp.subst, WfSb.toSb]
+  case btrue => grind [WfTp.bool]
+  case bfalse => grind [WfTp.bool]
+  case boolRec' => grind [WfTp.subst, WfSb.toSb]
   case conv => grind
 
 theorem WfTm.with_synthTp : E ∣ Γ ⊢[l] t : A → E ∣ Γ ⊢[l] t : synthTp Γ t :=

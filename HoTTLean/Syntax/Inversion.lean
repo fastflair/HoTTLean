@@ -99,6 +99,12 @@ theorem inv_all :
       all_goals grind [Id_bvar]
     all_goals grind
   case code => grind [WfTp.univ]
+  case emptyRec' => grind [tp_inst, WfTp.empty]
+  case star => grind [WfTp.unit]
+  case unitRec' => grind [tp_inst, WfTp.unit]
+  case btrue => grind [WfTp.bool]
+  case bfalse => grind [WfTp.bool]
+  case boolRec' => grind [tp_inst, WfTp.bool]
   case cong_lam' B _ _ _ _ _ _ _ _ _ _ _ _ =>
     refine ⟨?_, ?_, ?_, WfTm.conv (WfTm.lam' (B := B) ?_ ?_) ?_⟩
     all_goals grind [WfTm.lam', EqTp.cong_pi', EqTp.refl_tp, EqTp.symm_tp, WfTp.pi']
@@ -167,6 +173,18 @@ theorem inv_all :
       . grind [EqTp.cong_Id, WfTm.conv, EqTp.refl_tp]
     all_goals grind [WfTm.idRec']
   case cong_code => grind [WfTp.univ, WfTm.code]
+  case cong_emptyRec' ihM ihe =>
+    refine ⟨?_, ?_, ?_, WfTm.conv (WfTm.emptyRec' ihM.2.2 ihe.2.2.2) ?_⟩
+    all_goals grind [tp_inst, eqtp_inst, EqTp.symm_tp, WfTp.empty, WfTm.emptyRec']
+  case cong_unitRec' ihM ihr ihu =>
+    refine ⟨?_, ?_, ?_, WfTm.conv (WfTm.unitRec' ihM.2.2 (WfTm.conv ihr.2.2.2 ?_) ihu.2.2.2) ?_⟩
+    all_goals grind [tp_inst, eqtp_inst, EqTp.symm_tp, EqTm.refl_tm, WfTp.unit, WfTm.star,
+      WfTm.unitRec']
+  case cong_boolRec' ihM iht ihf ihb =>
+    refine ⟨?_, ?_, ?_,
+      WfTm.conv (WfTm.boolRec' ihM.2.2 (WfTm.conv iht.2.2.2 ?_) (WfTm.conv ihf.2.2.2 ?_) ihb.2.2.2) ?_⟩
+    all_goals grind [tp_inst, eqtp_inst, EqTp.symm_tp, EqTm.refl_tm, WfTp.bool, WfTm.btrue,
+      WfTm.bfalse, WfTm.boolRec']
   case app_lam' => grind [WfTm.app', WfTm.lam', tp_inst, tm_inst]
   case fst_pair' => grind [WfTm.fst', WfTm.pair']
   case snd_pair' A B _ _ _ _ _ _ =>
@@ -177,6 +195,9 @@ theorem inv_all :
     refine ⟨?_, ?_, ?r, ?_⟩
     case r => apply WfTm.idRec' ihA.2 <;> grind [WfTm.refl']
     all_goals grind
+  case unitRec_star => grind [tp_inst, WfTp.unit, WfTm.star, WfTm.unitRec']
+  case boolRec_btrue => grind [tp_inst, WfTp.bool, WfTm.btrue, WfTm.boolRec']
+  case boolRec_bfalse => grind [tp_inst, WfTp.bool, WfTm.bfalse, WfTm.boolRec']
   case lam_app' A B _ _ _ Awf Bwf fwf Γwf _ _ =>
     refine ⟨?_, ?_, ?_, WfTm.lam' ?_ ?app⟩
     -- TODO: automate this case more

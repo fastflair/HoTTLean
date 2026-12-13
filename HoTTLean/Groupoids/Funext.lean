@@ -1,6 +1,7 @@
 module
 
 public import HoTTLean.Groupoids.UHom
+public import HoTTLean.Groupoids.FiniteTypes
 public import HoTTLean.Model.Unstructured.Interpretation
 
 /-!
@@ -464,7 +465,7 @@ private lemma mem_ofType_el_bvar {χ : Type*} (I : Interpretation χ uHomSeq)
     σ ≫ FunextCtx.A₁ ∈ I.ofType Γ 0 (.el (.bvar n)) :=
   I.mem_ofType_el.2 ⟨by get_elem_tactic, σ ≫ FunextCtx.vA₁, hv, comp_vA₁_tp σ, comp_A₁ σ⟩
 
-private lemma cast_CSb {χ : Type*} {s : UHomSeq Ctx.{4}} [s.PiSeq] [s.SigSeq] [s.IdSeq]
+private lemma cast_CSb {χ : Type*} {s : UHomSeq Ctx.{4}} [s.PiSeq] [s.SigSeq] [s.IdSeq] [s.FiniteSeq]
     (I : Interpretation χ s)
     {Δ Γ : s.CObj} {σ₁ σ₂ : Δ.1 ⟶ Γ.1} (heq : σ₁ = σ₂) (h : I.CSb Δ Γ σ₁ false)
     {sb : Nat → SynthLean.Expr χ} (hsb : h.toSb = sb) :
@@ -480,7 +481,7 @@ private lemma substCons_disp_var_eq_substWk {U : Model.UnstructuredUniverse Ctx.
   · rw [substCons_var, substWk_var]
   · rw [substCons_disp, substWk_disp]
 
-private lemma CSb_substWk_disp {χ : Type*} {s : UHomSeq Ctx.{4}} [s.PiSeq] [s.SigSeq] [s.IdSeq]
+private lemma CSb_substWk_disp {χ : Type*} {s : UHomSeq Ctx.{4}} [s.PiSeq] [s.SigSeq] [s.IdSeq] [s.FiniteSeq]
     (I : Interpretation χ s) {l : Nat} (llen : l < s.length + 1)
     {Γ : s.CObj} (A : Γ.1 ⟶ s[l].Ty) :
     ∃ hsb : I.CSb ((Γ.snoc llen A).snoc llen (s[l].disp A ≫ A))

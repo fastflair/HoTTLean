@@ -1,6 +1,7 @@
 import HoTTLean.Groupoids.Sigma
 import HoTTLean.Groupoids.Pi
 import HoTTLean.Groupoids.Id
+import HoTTLean.Groupoids.FiniteTypes
 import HoTTLean.Groupoids.Truncated
 import HoTTLean.Groupoids.Funext
 import HoTTLean.Groupoids.FunextEquiv
@@ -8,6 +9,7 @@ import HoTTLean.Groupoids.FunextEquivWitness
 import HoTTLean.Groupoids.FunextEquivBridge
 import HoTTLean.Groupoids.SetUnivalenceRefutation
 import HoTTLean.Groupoids.SetModel
+import HoTTLean.Groupoids.SetModelFiniteTypes
 import HoTTLean.Groupoids.SetModelWitnesses
 import HoTTLean.Groupoids.SetModelUnivalence
 import HoTTLean.Groupoids.SetModelUnivalenceBridge

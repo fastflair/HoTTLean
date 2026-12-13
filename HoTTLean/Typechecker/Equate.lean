@@ -92,6 +92,27 @@ partial def equateTp (d : Q(Nat)) (vT' vU' : Q(Val $χ)) :
       have ⟨_, _⟩ := $aeq deq na na'
       gcongr
     )
+  | ~q(.empty), ~q(.empty) =>
+    return q(by as_aux_lemma =>
+      introv _ vT vU
+      obtain ⟨rfl, eq⟩ := vT.inv_empty
+      obtain ⟨_, eq'⟩ := vU.inv_empty
+      exact eq.trans_tp eq'.symm_tp
+    )
+  | ~q(.unit), ~q(.unit) =>
+    return q(by as_aux_lemma =>
+      introv _ vT vU
+      obtain ⟨rfl, eq⟩ := vT.inv_unit
+      obtain ⟨_, eq'⟩ := vU.inv_unit
+      exact eq.trans_tp eq'.symm_tp
+    )
+  | ~q(.bool), ~q(.bool) =>
+    return q(by as_aux_lemma =>
+      introv _ vT vU
+      obtain ⟨rfl, eq⟩ := vT.inv_bool
+      obtain ⟨_, eq'⟩ := vU.inv_bool
+      exact eq.trans_tp eq'.symm_tp
+    )
   | vT, vU =>
     throwError "cannot prove normal types are equal\
         {Lean.indentExpr vT |>.nest 2}\
@@ -197,6 +218,27 @@ partial def equateTm (d : Q(Nat)) (vT vt vu : Q(Val $χ)) :
         apply eqt.trans_tm _ |>.trans_tm eqt'.symm_tm
         apply EqTm.conv_eq _ eq.symm_tp
         gcongr
+      )
+    | ~q(.unit), ~q(.star), ~q(.star) =>
+      return q(by as_aux_lemma =>
+        introv _ _ vt vu
+        obtain ⟨rfl, eqt, _⟩ := vt.inv_star
+        obtain ⟨_, eqt', _⟩ := vu.inv_star
+        exact eqt.trans_tm eqt'.symm_tm
+      )
+    | ~q(.bool), ~q(.btrue), ~q(.btrue) =>
+      return q(by as_aux_lemma =>
+        introv _ _ vt vu
+        obtain ⟨rfl, eqt, _⟩ := vt.inv_btrue
+        obtain ⟨_, eqt', _⟩ := vu.inv_btrue
+        exact eqt.trans_tm eqt'.symm_tm
+      )
+    | ~q(.bool), ~q(.bfalse), ~q(.bfalse) =>
+      return q(by as_aux_lemma =>
+        introv _ _ vt vu
+        obtain ⟨rfl, eqt, _⟩ := vt.inv_bfalse
+        obtain ⟨_, eqt', _⟩ := vu.inv_bfalse
+        exact eqt.trans_tm eqt'.symm_tm
       )
     | vT, ~q(.neut $nt _), ~q(.neut $nu _) => do
       let eq ← equateNeutTm q($d) q($nt) q($nu)
@@ -341,6 +383,78 @@ partial def equateNeutTm (d : Q(Nat)) (nt nu : Q(Neut $χ)) :
           exact aeq.wf_right
           exact aeq.symm_tm
         exact EqTm.cong_idRec aeq Meq this beq heq
+    )
+  | ~q(.emptyRec $cM $ne), ~q(.emptyRec $cM' $ne') => do
+    let eeq ← equateNeutTm q($d) q($ne) q($ne')
+    let ⟨Mx, Mxpost⟩ ← forceClosTp q($d) q((.empty : Val $χ)) q($cM)
+    let ⟨Mx', Mxpost'⟩ ← forceClosTp q($d) q((.empty : Val $χ)) q($cM')
+    let Meq ← equateTp q($d + 1) q($Mx) q($Mx')
+    return q(by as_aux_lemma =>
+      introv deq nt nu
+      have ⟨_, _, cM, ne, eqt, eq⟩ := nt.inv_emptyRec
+      have ⟨_, _, cM', ne', eqt', eq'⟩ := nu.inv_emptyRec
+      have ⟨_, eeq⟩ := $eeq deq ne ne'
+      have Mx := $Mxpost deq (.empty eq.wf_ctx) cM
+      have Mx' := $Mxpost' deq (.empty eq.wf_ctx) cM'
+      have Meq := $Meq (by simp [deq]) Mx Mx'
+      refine have TUeq := ?_; ⟨TUeq, ?_⟩
+      · exact eq.trans_tp (Meq.subst_eq (EqSb.toSb eeq)) |>.trans_tp eq'.symm_tp
+      · apply eqt.trans_tm _ |>.trans_tm (eqt'.conv_eq TUeq.symm_tp).symm_tm
+        apply EqTm.conv_eq _ eq.symm_tp
+        exact EqTm.cong_emptyRec' Meq eeq
+    )
+  | ~q(.unitRec $cM $vr $nx), ~q(.unitRec $cM' $vr' $nx') => do
+    let ueq ← equateNeutTm q($d) q($nx) q($nx')
+    let ⟨Mx, Mxpost⟩ ← forceClosTp q($d) q((.unit : Val $χ)) q($cM)
+    let ⟨Mx', Mxpost'⟩ ← forceClosTp q($d) q((.unit : Val $χ)) q($cM')
+    let Meq ← equateTp q($d + 1) q($Mx) q($Mx')
+    let ⟨Mstar, Mstarpost⟩ ← evalClosTp q($cM) q((.star : Val $χ))
+    let req ← equateTm q($d) q($Mstar) q($vr) q($vr')
+    return q(by as_aux_lemma =>
+      introv deq nt nu
+      have ⟨_, _, _, cM, vr, nx, eqt, eq⟩ := nt.inv_unitRec
+      have ⟨_, _, _, cM', vr', nx', eqt', eq'⟩ := nu.inv_unitRec
+      have ⟨_, ueq⟩ := $ueq deq nx nx'
+      have Mx := $Mxpost deq (.unit eq.wf_ctx) cM
+      have Mx' := $Mxpost' deq (.unit eq.wf_ctx) cM'
+      have Meq := $Meq (by simp [deq]) Mx Mx'
+      refine have TUeq := ?_; ⟨TUeq, ?_⟩
+      · exact eq.trans_tp (Meq.subst_eq (EqSb.toSb ueq)) |>.trans_tp eq'.symm_tp
+      · apply eqt.trans_tm _ |>.trans_tm (eqt'.conv_eq TUeq.symm_tp).symm_tm
+        apply EqTm.conv_eq _ eq.symm_tp
+        have Mstar := $Mstarpost cM (.star eq.wf_ctx)
+        have req := $req deq Mstar vr
+          (vr'.conv_tp (Meq.symm_tp.subst (WfSb.toSb (.star eq.wf_ctx))))
+        exact EqTm.cong_unitRec' Meq req ueq
+    )
+  | ~q(.boolRec $cM $vt $vf $nb), ~q(.boolRec $cM' $vt' $vf' $nb') => do
+    let beq ← equateNeutTm q($d) q($nb) q($nb')
+    let ⟨Mx, Mxpost⟩ ← forceClosTp q($d) q((.bool : Val $χ)) q($cM)
+    let ⟨Mx', Mxpost'⟩ ← forceClosTp q($d) q((.bool : Val $χ)) q($cM')
+    let Meq ← equateTp q($d + 1) q($Mx) q($Mx')
+    let ⟨Mt, Mtpost⟩ ← evalClosTp q($cM) q((.btrue : Val $χ))
+    let teq ← equateTm q($d) q($Mt) q($vt) q($vt')
+    let ⟨Mf, Mfpost⟩ ← evalClosTp q($cM) q((.bfalse : Val $χ))
+    let feq ← equateTm q($d) q($Mf) q($vf) q($vf')
+    return q(by as_aux_lemma =>
+      introv deq nt nu
+      have ⟨_, _, _, _, cM, vt, vf, nb, eqt, eq⟩ := nt.inv_boolRec
+      have ⟨_, _, _, _, cM', vt', vf', nb', eqt', eq'⟩ := nu.inv_boolRec
+      have ⟨_, beq⟩ := $beq deq nb nb'
+      have Mx := $Mxpost deq (.bool eq.wf_ctx) cM
+      have Mx' := $Mxpost' deq (.bool eq.wf_ctx) cM'
+      have Meq := $Meq (by simp [deq]) Mx Mx'
+      refine have TUeq := ?_; ⟨TUeq, ?_⟩
+      · exact eq.trans_tp (Meq.subst_eq (EqSb.toSb beq)) |>.trans_tp eq'.symm_tp
+      · apply eqt.trans_tm _ |>.trans_tm (eqt'.conv_eq TUeq.symm_tp).symm_tm
+        apply EqTm.conv_eq _ eq.symm_tp
+        have Mt := $Mtpost cM (.btrue eq.wf_ctx)
+        have teq := $teq deq Mt vt
+          (vt'.conv_tp (Meq.symm_tp.subst (WfSb.toSb (.btrue eq.wf_ctx))))
+        have Mf := $Mfpost cM (.bfalse eq.wf_ctx)
+        have feq := $feq deq Mf vf
+          (vf'.conv_tp (Meq.symm_tp.subst (WfSb.toSb (.bfalse eq.wf_ctx))))
+        exact EqTm.cong_boolRec' Meq teq feq beq
     )
   | nt, nu =>
     throwError "cannot prove neutral terms are equal\
