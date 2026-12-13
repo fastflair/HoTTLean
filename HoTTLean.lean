@@ -20,6 +20,12 @@ import HoTTLean.Groupoids.CircleInd
 import HoTTLean.Groupoids.CircleWitnesses
 import HoTTLean.Groupoids.CircleBridge
 import HoTTLean.Groupoids.CircleBridgeElim
+import HoTTLean.Groupoids.SetModelTruncQuot
+import HoTTLean.Groupoids.SetModelTruncBridge
+import HoTTLean.Groupoids.SetModelQuotBridge
+import HoTTLean.Groupoids.SetModelQuotBridgeElim
+import HoTTLean.Groupoids.SetModelQuotBridgeRec
+import HoTTLean.Groupoids.SetModelQuotBridgeInd
 import HoTTLean.Model.Unstructured.Interpretation
 import HoTTLean.Model.Unstructured.InternalTheory
 import HoTTLean.Frontend.Commands

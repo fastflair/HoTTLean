@@ -8,3 +8,5 @@ import HoTTLeanTest.finite
 import HoTTLeanTest.nat
 import HoTTLeanTest.circle
 import HoTTLeanTest.circle_semantics
+import HoTTLeanTest.trunc_quot
+import HoTTLeanTest.trunc_quot_semantics
