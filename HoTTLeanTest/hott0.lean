@@ -2,6 +2,7 @@ import HoTTLean.Frontend.Commands
 import HoTTLean.Groupoids.Truncated
 import HoTTLean.Groupoids.FunextEquivBridge
 import HoTTLean.Groupoids.SetUnivalenceRefutation
+import HoTTLean.Groupoids.SetModelUnivalenceBridge
 
 noncomputable section
 
@@ -436,3 +437,314 @@ theorem not_exists_setUv₀₀_witness :
   exact SetUvRefute.no_setUvInv_witness ⟨t, ht_tp⟩
 
 end GroupoidSemantics
+
+/-! ## Set-Univalent Groupoid Model Semantics of `{isGrpd₀_all, funext₀₀, setUv₀₀}` -/
+
+section SetModelSemantics
+
+open Lean Elab Term Qq SynthLean in
+local elab "prove_toEquiv₀₀_tp_eq" : term => do
+  let v1 : Q(Val Lean.Name) ← Meta.whnf q(HoTT0.Identity.toEquiv₀₀.nfTp)
+  let e2orig : Q(Expr Lean.Name) := q(GroupoidModel.SetModel.SetUvCtx.toEquiv₀₀T₀Expr Lean.Name)
+  let e2nf : Q(Expr Lean.Name) ← Meta.withTransparency .all <| Meta.reduce e2orig
+  let wf2 ← (checkTp (E := q(Axioms.empty Lean.Name)) q(Axioms.empty_wf Lean.Name) q([]) q(1) e2nf).run' {}
+  let ⟨v2, t2⟩ ← (evalTp q([]) e2nf).run' {}
+  let eq ← (equateTp q(0) v1 v2).run' {}
+  let t1 : Q(ValEqTp (Axioms.empty Lean.Name) [] 1 $v1 HoTT0.Identity.toEquiv₀₀.tp) :=
+    (q(HoTT0.Identity.toEquiv₀₀.wf_nfTp) : Lean.Expr)
+  let t2' : Q(ValEqTp (Axioms.empty Lean.Name) [] 1 $v2 (Expr.subst Expr.bvar $e2nf)) :=
+    q($t2 (E := Axioms.empty Lean.Name) (Γ := []) (l := 1)
+      (EnvEqSb.nil (σ := Expr.bvar) WfCtx.nil) ($wf2 TpEnvEqCtx.nil))
+  let res : Q(Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.Identity.toEquiv₀₀.tp ≡ Expr.subst Expr.bvar $e2nf) :=
+    q($eq (E := Axioms.empty Lean.Name) (Γ := []) (l := 1)
+      (T := HoTT0.Identity.toEquiv₀₀.tp) (U := Expr.subst Expr.bvar $e2nf) rfl $t1 $t2')
+  let res' : Q(Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.Identity.toEquiv₀₀.tp ≡ $e2nf) :=
+    q(Eq.mp (congrArg (fun U => Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.Identity.toEquiv₀₀.tp ≡ U)
+      (congrFun (SynthLean.Expr.subst_bvar Lean.Name) $e2nf)) $res)
+  let goal : Q(Prop) := q(Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.Identity.toEquiv₀₀.tp ≡ $e2orig)
+  return mkApp2 (mkConst ``id [Level.zero]) goal res'
+
+open Lean Elab Term Qq SynthLean in
+local elab "prove_toEquiv₀₀_refl_fst_eq" : term => do
+  let eTorig : Q(Expr Lean.Name) := q(GroupoidModel.SetModel.SetUvCtx.funAA₁ClosedExpr Lean.Name)
+  let et1orig : Q(Expr Lean.Name) :=
+    q(GroupoidModel.SetModel.SetUvCtx.toEquivReflFstClosedExpr HoTT0.Identity.toEquiv₀₀.val)
+  let et2orig : Q(Expr Lean.Name) := q(GroupoidModel.SetModel.SetUvCtx.idClosedExpr Lean.Name)
+  let eT : Q(Expr Lean.Name) ← Meta.withTransparency .all <| Meta.reduce eTorig
+  let et1 : Q(Expr Lean.Name) ← Meta.withTransparency .all <| Meta.reduce et1orig
+  let et2 : Q(Expr Lean.Name) ← Meta.withTransparency .all <| Meta.reduce et2orig
+  let wfT ← (checkTp (E := q(Axioms.empty Lean.Name)) q(Axioms.empty_wf Lean.Name) q([]) q(1) eT).run' {}
+  let ⟨vT, pfT⟩ ← (evalTp q([]) eT).run' {}
+  let hvT' : Q(ValEqTp (Axioms.empty Lean.Name) [] 1 $vT (Expr.subst Expr.bvar $eT)) :=
+    q($pfT (E := Axioms.empty Lean.Name) (Γ := []) (l := 1)
+      (EnvEqSb.nil (σ := Expr.bvar) WfCtx.nil) ($wfT TpEnvEqCtx.nil))
+  let hvT : Q(ValEqTp (Axioms.empty Lean.Name) [] 1 $vT $eT) :=
+    q(Eq.mp (congrArg (ValEqTp (Axioms.empty Lean.Name) [] 1 $vT)
+      (congrFun (SynthLean.Expr.subst_bvar Lean.Name) $eT)) $hvT')
+  let wft1 ← (checkTm (E := q(Axioms.empty Lean.Name)) q(Axioms.empty_wf Lean.Name) q([]) q(1) vT et1).run' {}
+  let wft2 ← (checkTm (E := q(Axioms.empty Lean.Name)) q(Axioms.empty_wf Lean.Name) q([]) q(1) vT et2).run' {}
+  let ⟨vt1, pft1⟩ ← (evalTmId q([]) et1).run' {}
+  let ⟨vt2, pft2⟩ ← (evalTmId q([]) et2).run' {}
+  let eq ← (equateTm q(0) vT vt1 vt2).run' {}
+  let res : Q(SynthLean.EqTm (Axioms.empty Lean.Name) [] 1 $eT $et1 $et2) :=
+    q($eq (E := Axioms.empty Lean.Name) (Γ := []) (l := 1) (T := $eT) (t := $et1) (u := $et2) rfl
+      $hvT ($pft1 TpEnvEqCtx.nil ($wft1 TpEnvEqCtx.nil $hvT))
+      ($pft2 TpEnvEqCtx.nil ($wft2 TpEnvEqCtx.nil $hvT)))
+  let goal : Q(Prop) := q(SynthLean.EqTm (Axioms.empty Lean.Name) [] 1 $eTorig $et1orig $et2orig)
+  return mkApp2 (mkConst ``id [Level.zero]) goal res
+
+open Lean Elab Term Qq SynthLean in
+local elab "prove_setUv₀₀_tp_eq" : term => do
+  let v1 : Q(Val Lean.Name) ← Meta.whnf q(HoTT0.setUv₀₀.nfTp)
+  let e2orig : Q(Expr Lean.Name) :=
+    q(GroupoidModel.SetModel.SetUvCtx.setUv₀₀Expr
+      (GroupoidModel.SetModel.SetUvCtx.toEquiv₀₀App2Expr HoTT0.Identity.toEquiv₀₀.val))
+  let e2nf : Q(Expr Lean.Name) ← Meta.withTransparency .all <| Meta.reduce e2orig
+  let wf2 ← (checkTp (E := q(Axioms.empty Lean.Name)) q(Axioms.empty_wf Lean.Name) q([]) q(1) e2nf).run' {}
+  let ⟨v2, t2⟩ ← (evalTp q([]) e2nf).run' {}
+  let eq ← (equateTp q(0) v1 v2).run' {}
+  let t1 : Q(ValEqTp (Axioms.empty Lean.Name) [] 1 $v1 HoTT0.setUv₀₀.tp) :=
+    (q(HoTT0.setUv₀₀.wf_nfTp) : Lean.Expr)
+  let t2' : Q(ValEqTp (Axioms.empty Lean.Name) [] 1 $v2 (Expr.subst Expr.bvar $e2nf)) :=
+    q($t2 (E := Axioms.empty Lean.Name) (Γ := []) (l := 1)
+      (EnvEqSb.nil (σ := Expr.bvar) WfCtx.nil) ($wf2 TpEnvEqCtx.nil))
+  let res : Q(Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.setUv₀₀.tp ≡ Expr.subst Expr.bvar $e2nf) :=
+    q($eq (E := Axioms.empty Lean.Name) (Γ := []) (l := 1)
+      (T := HoTT0.setUv₀₀.tp) (U := Expr.subst Expr.bvar $e2nf) rfl $t1 $t2')
+  let res' : Q(Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.setUv₀₀.tp ≡ $e2nf) :=
+    q(Eq.mp (congrArg (fun U => Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.setUv₀₀.tp ≡ U)
+      (congrFun (SynthLean.Expr.subst_bvar Lean.Name) $e2nf)) $res)
+  let goal : Q(Prop) := q(Axioms.empty Lean.Name ∣ [] ⊢[1] HoTT0.setUv₀₀.tp ≡ $e2orig)
+  return mkApp2 (mkConst ``id [Level.zero]) goal res'
+
+open SynthLean CategoryTheory MonoidalCategory ChosenTerminal
+open Model UnstructuredUniverse Interpretation GroupoidModel
+
+/-- Definitional equality between `HoTT0.Identity.toEquiv₀₀.tp` and `SetUvCtx.toEquiv₀₀T₀Expr`,
+kernel-checked via `equateTp`. -/
+theorem toEquiv₀₀_tp_eq_nf :
+    Axioms.empty Lean.Name ∣ [] ⊢[1]
+      Identity.toEquiv₀₀.tp ≡ SetModel.SetUvCtx.toEquiv₀₀T₀Expr Lean.Name :=
+  prove_toEquiv₀₀_tp_eq
+
+/-- Definitional equality `fun A => (Identity.toEquiv₀₀ A A (refl A)).1 ≡ fun A (a : A) => a`,
+kernel-checked via `equateTm`. -/
+theorem toEquiv₀₀_refl_fst_eq_nf :
+    Axioms.empty Lean.Name ∣ [] ⊢[1]
+      SetModel.SetUvCtx.toEquivReflFstClosedExpr Identity.toEquiv₀₀.val ≡
+      SetModel.SetUvCtx.idClosedExpr Lean.Name :
+      SetModel.SetUvCtx.funAA₁ClosedExpr Lean.Name :=
+  prove_toEquiv₀₀_refl_fst_eq
+
+/-- Definitional equality between `HoTT0.setUv₀₀.tp` and its unfolded normal form
+`SetUvCtx.setUv₀₀Expr (toEquiv₀₀App2Expr Identity.toEquiv₀₀.val)`, kernel-checked via `equateTp`. -/
+theorem setUv₀₀_tp_eq_nf :
+    Axioms.empty Lean.Name ∣ [] ⊢[1]
+      setUv₀₀.tp ≡
+        SetModel.SetUvCtx.setUv₀₀Expr (SetModel.SetUvCtx.toEquiv₀₀App2Expr Identity.toEquiv₀₀.val) :=
+  prove_setUv₀₀_tp_eq
+
+def setModelEmptyInterp : Interpretation Lean.Name SetModel.uHomSeq :=
+  Interpretation.empty Lean.Name SetModel.uHomSeq
+
+theorem setModelEmptyInterp_wf : setModelEmptyInterp.Wf (.empty _) where
+  ax := by simp [Axioms.empty]
+
+instance : Fact (setModelEmptyInterp.Wf (.empty _)) := ⟨setModelEmptyInterp_wf⟩
+
+/-! ### `isGrpd₀_all` in `SetModel.uHomSeq` -/
+
+abbrev setModel_isGrpd₀_all_tp : 𝟭_ Ctx.{4} ⟶ SetModel.uHomSeq[1].Ty :=
+  setModelEmptyInterp.interpTy isGrpd₀_all.wf_tp
+
+theorem setModel_isGrpd₀_all_tp_eq_T₀ :
+    setModel_isGrpd₀_all_tp = SetModel.IsGrpdAllCtx.T₀ := by
+  have h1 : setModel_isGrpd₀_all_tp = setModelEmptyInterp.interpTy isGrpd₀_all_tp_eq_nf.wf_right :=
+    setModelEmptyInterp.interpTy_eq isGrpd₀_all_tp_eq_nf
+  have h2 : setModelEmptyInterp.interpTy isGrpd₀_all_tp_eq_nf.wf_right = SetModel.IsGrpdAllCtx.T₀ :=
+    Part.mem_unique (setModelEmptyInterp.interpTy_mem isGrpd₀_all_tp_eq_nf.wf_right)
+      (SetModel.IsGrpdAllCtx.T₀_mem_ofType setModelEmptyInterp)
+  exact h1.trans h2
+
+def setModel_isGrpd₀_all_witness : 𝟭_ Ctx.{4} ⟶ SetModel.uHomSeq[1].Tm :=
+  SetModel.IsGrpdAllCtx.isGrpd₀AllWitness
+
+theorem setModel_isGrpd₀_all_witness_tp :
+    setModel_isGrpd₀_all_witness ≫ SetModel.uHomSeq[1].tp = setModel_isGrpd₀_all_tp :=
+  SetModel.IsGrpdAllCtx.isGrpd₀AllWitness_tp.trans setModel_isGrpd₀_all_tp_eq_T₀.symm
+
+/-! ### `funext₀₀` in `SetModel.uHomSeq` -/
+
+abbrev setModel_happly_sem : 𝟭_ Ctx.{4} ⟶ SetModel.uHomSeq[1].Tm :=
+  setModelEmptyInterp.interpTm happly.wf_val
+
+theorem setModel_happly_sem_tp :
+    setModel_happly_sem ≫ SetModel.uHomSeq[1].tp = SetModel.FunextEquivCtx.happlyT₀ := by
+  have htp : setModel_happly_sem ≫ SetModel.uHomSeq[1].tp = setModelEmptyInterp.interpTy happly.wf_tp :=
+    setModelEmptyInterp.interpTm_tp happly.wf_val
+  have h1 : setModelEmptyInterp.interpTy happly.wf_tp =
+      setModelEmptyInterp.interpTy happly_tp_eq_nf.wf_right :=
+    setModelEmptyInterp.interpTy_eq happly_tp_eq_nf
+  have h2 : setModelEmptyInterp.interpTy happly_tp_eq_nf.wf_right = SetModel.FunextEquivCtx.happlyT₀ :=
+    Part.mem_unique (setModelEmptyInterp.interpTy_mem happly_tp_eq_nf.wf_right)
+      (SetModel.FunextEquivCtx.happlyT₀_mem_ofType setModelEmptyInterp)
+  exact htp.trans (h1.trans h2)
+
+abbrev setModel_funext₀₀_tp : 𝟭_ Ctx.{4} ⟶ SetModel.uHomSeq[1].Ty :=
+  setModelEmptyInterp.interpTy funext₀₀.wf_tp
+
+theorem setModel_funext₀₀_tp_eq_T₀ :
+    setModel_funext₀₀_tp =
+      SetModel.FunextEquivCtx.funext₀₀T₀
+        (SetModel.FunextEquivCtx.happly₄OfClosed setModel_happly_sem setModel_happly_sem_tp)
+        (SetModel.FunextEquivCtx.happly₄OfClosed_tp setModel_happly_sem setModel_happly_sem_tp) := by
+  have h1 : setModel_funext₀₀_tp = setModelEmptyInterp.interpTy funext₀₀_tp_eq_nf.wf_right :=
+    setModelEmptyInterp.interpTy_eq funext₀₀_tp_eq_nf
+  have hmem := SetModel.FunextEquivCtx.happly₄OfClosed_mem setModelEmptyInterp setModel_happly_sem_tp
+    (setModelEmptyInterp.interpTm_mem happly.wf_val)
+  have h2 : setModelEmptyInterp.interpTy funext₀₀_tp_eq_nf.wf_right = _ :=
+    Part.mem_unique (setModelEmptyInterp.interpTy_mem funext₀₀_tp_eq_nf.wf_right)
+      (SetModel.FunextEquivCtx.funext₀₀T₀_mem_ofType setModelEmptyInterp
+        (SetModel.FunextEquivCtx.happly₄OfClosed_tp setModel_happly_sem setModel_happly_sem_tp) hmem)
+  exact h1.trans h2
+
+def setModel_funext₀₀_witness : 𝟭_ Ctx.{4} ⟶ SetModel.uHomSeq[1].Tm :=
+  SetModel.FunextEquivCtx.funext₀₀Witness
+    (SetModel.FunextEquivCtx.happly₄OfClosed setModel_happly_sem setModel_happly_sem_tp)
+    (SetModel.FunextEquivCtx.happly₄OfClosed_tp setModel_happly_sem setModel_happly_sem_tp)
+
+theorem setModel_funext₀₀_witness_tp :
+    setModel_funext₀₀_witness ≫ SetModel.uHomSeq[1].tp = setModel_funext₀₀_tp :=
+  (SetModel.FunextEquivCtx.funext₀₀Witness_tp
+    (SetModel.FunextEquivCtx.happly₄OfClosed setModel_happly_sem setModel_happly_sem_tp)
+    (SetModel.FunextEquivCtx.happly₄OfClosed_tp setModel_happly_sem setModel_happly_sem_tp)).trans
+    setModel_funext₀₀_tp_eq_T₀.symm
+
+/-! ### `setUv₀₀` in `SetModel.uHomSeq` -/
+
+abbrev setModel_toEquiv₀₀_sem : 𝟭_ Ctx.{4} ⟶ SetModel.uHomSeq[1].Tm :=
+  setModelEmptyInterp.interpTm Identity.toEquiv₀₀.wf_val
+
+theorem setModel_toEquiv₀₀_sem_tp :
+    setModel_toEquiv₀₀_sem ≫ SetModel.uHomSeq[1].tp = SetModel.SetUvCtx.toEquiv₀₀T₀ := by
+  have htp : setModel_toEquiv₀₀_sem ≫ SetModel.uHomSeq[1].tp =
+      setModelEmptyInterp.interpTy Identity.toEquiv₀₀.wf_tp :=
+    setModelEmptyInterp.interpTm_tp Identity.toEquiv₀₀.wf_val
+  have h1 : setModelEmptyInterp.interpTy Identity.toEquiv₀₀.wf_tp =
+      setModelEmptyInterp.interpTy toEquiv₀₀_tp_eq_nf.wf_right :=
+    setModelEmptyInterp.interpTy_eq toEquiv₀₀_tp_eq_nf
+  have h2 : setModelEmptyInterp.interpTy toEquiv₀₀_tp_eq_nf.wf_right = SetModel.SetUvCtx.toEquiv₀₀T₀ :=
+    Part.mem_unique (setModelEmptyInterp.interpTy_mem toEquiv₀₀_tp_eq_nf.wf_right)
+      (SetModel.SetUvCtx.toEquiv₀₀T₀_mem_ofType setModelEmptyInterp)
+  exact htp.trans (h1.trans h2)
+
+theorem setModel_toEquiv₀₀_refl :
+    SetModel.SetUvCtx.SetUvReflHyp
+      (SetModel.SetUvCtx.toEquiv₂OfClosed setModel_toEquiv₀₀_sem setModel_toEquiv₀₀_sem_tp)
+      (SetModel.SetUvCtx.toEquiv₂OfClosed_tp setModel_toEquiv₀₀_sem setModel_toEquiv₀₀_sem_tp) := by
+  have hmem : setModel_toEquiv₀₀_sem ∈
+      setModelEmptyInterp.ofTerm SetModel.SetUvCtx.Γ₀ 1 Identity.toEquiv₀₀.val :=
+    setModelEmptyInterp.interpTm_mem Identity.toEquiv₀₀.wf_val
+  have heq : setModelEmptyInterp.ofTerm SetModel.SetUvCtx.Γ₀ 1
+        (SetModel.SetUvCtx.toEquivReflFstClosedExpr Identity.toEquiv₀₀.val) =
+      setModelEmptyInterp.ofTerm SetModel.SetUvCtx.Γ₀ 1
+        (SetModel.SetUvCtx.idClosedExpr Lean.Name) := by
+    have hL := setModelEmptyInterp.interpTm_mem toEquiv₀₀_refl_fst_eq_nf.wf_left
+    have hR := setModelEmptyInterp.interpTm_mem toEquiv₀₀_refl_fst_eq_nf.wf_right
+    have hEq := setModelEmptyInterp.interpTm_eq toEquiv₀₀_refl_fst_eq_nf
+    exact (Part.eq_some_iff.mpr hL).trans ((congrArg Part.some hEq).trans (Part.eq_some_iff.mpr hR).symm)
+  exact SetModel.SetUvCtx.toEquivReflFst_of_closed_eq setModelEmptyInterp setModel_toEquiv₀₀_sem_tp hmem heq
+
+abbrev setModel_setUv₀₀_tp : 𝟭_ Ctx.{4} ⟶ SetModel.uHomSeq[1].Ty :=
+  setModelEmptyInterp.interpTy setUv₀₀.wf_tp
+
+theorem setModel_setUv₀₀_tp_eq_T₀ :
+    setModel_setUv₀₀_tp =
+      SetModel.SetUvCtx.setUv₀₀T₀
+        (SetModel.SetUvCtx.toEquiv₂OfClosed setModel_toEquiv₀₀_sem setModel_toEquiv₀₀_sem_tp)
+        (SetModel.SetUvCtx.toEquiv₂OfClosed_tp setModel_toEquiv₀₀_sem setModel_toEquiv₀₀_sem_tp) := by
+  have h1 : setModel_setUv₀₀_tp = setModelEmptyInterp.interpTy setUv₀₀_tp_eq_nf.wf_right :=
+    setModelEmptyInterp.interpTy_eq setUv₀₀_tp_eq_nf
+  have hmem := SetModel.SetUvCtx.toEquiv₂OfClosed_mem setModelEmptyInterp setModel_toEquiv₀₀_sem_tp
+    (setModelEmptyInterp.interpTm_mem Identity.toEquiv₀₀.wf_val)
+  have h2 : setModelEmptyInterp.interpTy setUv₀₀_tp_eq_nf.wf_right = _ :=
+    Part.mem_unique (setModelEmptyInterp.interpTy_mem setUv₀₀_tp_eq_nf.wf_right)
+      (SetModel.SetUvCtx.setUv₀₀T₀_mem_ofType setModelEmptyInterp
+        (SetModel.SetUvCtx.toEquiv₂OfClosed_tp setModel_toEquiv₀₀_sem setModel_toEquiv₀₀_sem_tp) hmem)
+  exact h1.trans h2
+
+/-- Closed semantic witness for `HoTT0.setUv₀₀` in `SetModel.uHomSeq`. -/
+def setModel_setUv₀₀_witness : 𝟭_ Ctx.{4} ⟶ SetModel.uHomSeq[1].Tm :=
+  SetModel.SetUvCtx.setUv₀₀Witness
+    (SetModel.SetUvCtx.toEquiv₂OfClosed setModel_toEquiv₀₀_sem setModel_toEquiv₀₀_sem_tp)
+    (SetModel.SetUvCtx.toEquiv₂OfClosed_tp setModel_toEquiv₀₀_sem setModel_toEquiv₀₀_sem_tp)
+    setModel_toEquiv₀₀_refl
+
+theorem setModel_setUv₀₀_witness_tp :
+    setModel_setUv₀₀_witness ≫ SetModel.uHomSeq[1].tp = setModel_setUv₀₀_tp :=
+  (SetModel.SetUvCtx.setUv₀₀Witness_tp
+    (SetModel.SetUvCtx.toEquiv₂OfClosed setModel_toEquiv₀₀_sem setModel_toEquiv₀₀_sem_tp)
+    (SetModel.SetUvCtx.toEquiv₂OfClosed_tp setModel_toEquiv₀₀_sem setModel_toEquiv₀₀_sem_tp)
+    setModel_toEquiv₀₀_refl).trans setModel_setUv₀₀_tp_eq_T₀.symm
+
+/-! ### Joint soundness of `{isGrpd₀_all, funext₀₀, setUv₀₀}` in `SetModel.uHomSeq` -/
+
+/-- Set-univalent groupoid interpretation witnessing all three `HoTT0` axioms:
+`HoTT0.isGrpd₀_all`, `HoTT0.funext₀₀`, and `HoTT0.setUv₀₀`. -/
+def setModelHott₀Interp : Interpretation Lean.Name SetModel.uHomSeq where
+  ax := fun
+    | ``isGrpd₀_all, 1, _ => some setModel_isGrpd₀_all_witness
+    | ``funext₀₀, 1, _ => some setModel_funext₀₀_witness
+    | ``setUv₀₀, 1, _ => some setModel_setUv₀₀_witness
+    | _, _, _ => none
+
+/-- Combined axiom environment containing all three `HoTT0` axioms:
+`HoTT0.funext₀₀`, `HoTT0.isGrpd₀_all`, and `HoTT0.setUv₀₀`. -/
+def hott₀AllAxioms : Axioms Lean.Name :=
+  hott₀BothAxioms.snoc setUv₀₀.l setUv₀₀.name setUv₀₀.tp
+    setUv₀₀.wf_tp.le_univMax setUv₀₀.wf_tp.isClosed
+
+/-- Joint soundness of `{HoTT0.isGrpd₀_all, HoTT0.funext₀₀, HoTT0.setUv₀₀}`
+in `GroupoidModel.SetModel.uHomSeq`. -/
+theorem setModelHott₀Interp_wf_all : setModelHott₀Interp.Wf hott₀AllAxioms where
+  ax := by
+    intro c Al eq
+    unfold hott₀AllAxioms hott₀BothAxioms CheckedAx.snocAxioms Axioms.snoc at eq
+    split_ifs at eq with h1 h2 h3
+    · subst h1; cases eq
+      refine ⟨setModel_setUv₀₀_witness, rfl, setModel_setUv₀₀_tp, ?_, setModel_setUv₀₀_witness_tp⟩
+      exact setModelEmptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
+        (setModelEmptyInterp.interpTy_mem setUv₀₀.wf_tp)
+    · subst h2; cases eq
+      refine ⟨setModel_isGrpd₀_all_witness, rfl, setModel_isGrpd₀_all_tp, ?_, setModel_isGrpd₀_all_witness_tp⟩
+      exact setModelEmptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
+        (setModelEmptyInterp.interpTy_mem isGrpd₀_all.wf_tp)
+    · subst h3; cases eq
+      refine ⟨setModel_funext₀₀_witness, rfl, setModel_funext₀₀_tp, ?_, setModel_funext₀₀_witness_tp⟩
+      exact setModelEmptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
+        (setModelEmptyInterp.interpTy_mem funext₀₀.wf_tp)
+    · cases eq
+
+instance : Fact (setModelHott₀Interp.Wf hott₀AllAxioms) := ⟨setModelHott₀Interp_wf_all⟩
+
+theorem setModelHott₀Interp_wf_setUv₀₀ : setModelHott₀Interp.Wf setUv₀₀.snocAxioms where
+  ax := by
+    intro c Al eq
+    unfold CheckedAx.snocAxioms Axioms.snoc at eq
+    split_ifs at eq with h1
+    · subst h1; cases eq
+      refine ⟨setModel_setUv₀₀_witness, rfl, setModel_setUv₀₀_tp, ?_, setModel_setUv₀₀_witness_tp⟩
+      exact setModelEmptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
+        (setModelEmptyInterp.interpTy_mem setUv₀₀.wf_tp)
+    · cases eq
+
+instance : Fact (setModelHott₀Interp.Wf setUv₀₀.snocAxioms) := ⟨setModelHott₀Interp_wf_setUv₀₀⟩
+
+/-- Semantic readout witnesses for all three axioms in `SetModel.uHomSeq`. -/
+example : setModelHott₀Interp.interpTm setUv₀₀.wf_val = setModel_setUv₀₀_witness := by
+  unfold Interpretation.interpTm Interpretation.ofTerm CheckedAx.val setModelHott₀Interp setUv₀₀
+  simp only [Part.pure_eq_some, Part.get_some]
+  conv => rhs; rw [← Category.id_comp setModel_setUv₀₀_witness]
+  congr 1
+
+end SetModelSemantics

@@ -9,6 +9,8 @@ import HoTTLean.Groupoids.FunextEquivBridge
 import HoTTLean.Groupoids.SetUnivalenceRefutation
 import HoTTLean.Groupoids.SetModel
 import HoTTLean.Groupoids.SetModelWitnesses
+import HoTTLean.Groupoids.SetModelUnivalence
+import HoTTLean.Groupoids.SetModelUnivalenceBridge
 import HoTTLean.Model.Unstructured.Interpretation
 import HoTTLean.Model.Unstructured.InternalTheory
 import HoTTLean.Frontend.Commands
