@@ -704,43 +704,87 @@ def hott₀AllAxioms : Axioms Lean.Name :=
   hott₀BothAxioms.snoc setUv₀₀.l setUv₀₀.name setUv₀₀.tp
     setUv₀₀.wf_tp.le_univMax setUv₀₀.wf_tp.isClosed
 
-/-- Joint soundness of `{HoTT0.isGrpd₀_all, HoTT0.funext₀₀, HoTT0.setUv₀₀}`
-in `GroupoidModel.SetModel.uHomSeq`. -/
-theorem setModelHott₀Interp_wf_all : setModelHott₀Interp.Wf hott₀AllAxioms where
+theorem setModelHott₀Interp_wf_of_mem {E : Axioms Lean.Name}
+    (hE : ∀ c Al, E c = some Al →
+      (c = ``isGrpd₀_all ∧ Al.1 = (isGrpd₀_all.tp, 1)) ∨
+      (c = ``funext₀₀ ∧ Al.1 = (funext₀₀.tp, 1)) ∨
+      (c = ``setUv₀₀ ∧ Al.1 = (setUv₀₀.tp, 1))) :
+    setModelHott₀Interp.Wf E where
   ax := by
     intro c Al eq
-    unfold hott₀AllAxioms hott₀BothAxioms CheckedAx.snocAxioms Axioms.snoc at eq
-    split_ifs at eq with h1 h2 h3
-    · subst h1; cases eq
-      refine ⟨setModel_setUv₀₀_witness, rfl, setModel_setUv₀₀_tp, ?_, setModel_setUv₀₀_witness_tp⟩
-      exact setModelEmptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
-        (setModelEmptyInterp.interpTy_mem setUv₀₀.wf_tp)
-    · subst h2; cases eq
-      refine ⟨setModel_isGrpd₀_all_witness, rfl, setModel_isGrpd₀_all_tp, ?_, setModel_isGrpd₀_all_witness_tp⟩
+    rcases hE c Al eq with ⟨hc, hAl⟩ | ⟨hc, hAl⟩ | ⟨hc, hAl⟩
+    · subst hc
+      obtain ⟨⟨T, l⟩, hcl⟩ := Al
+      cases hAl
+      refine ⟨setModel_isGrpd₀_all_witness, rfl, setModel_isGrpd₀_all_tp, ?_,
+        setModel_isGrpd₀_all_witness_tp⟩
       exact setModelEmptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
         (setModelEmptyInterp.interpTy_mem isGrpd₀_all.wf_tp)
-    · subst h3; cases eq
-      refine ⟨setModel_funext₀₀_witness, rfl, setModel_funext₀₀_tp, ?_, setModel_funext₀₀_witness_tp⟩
+    · subst hc
+      obtain ⟨⟨T, l⟩, hcl⟩ := Al
+      cases hAl
+      refine ⟨setModel_funext₀₀_witness, rfl, setModel_funext₀₀_tp, ?_,
+        setModel_funext₀₀_witness_tp⟩
       exact setModelEmptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
         (setModelEmptyInterp.interpTy_mem funext₀₀.wf_tp)
+    · subst hc
+      obtain ⟨⟨T, l⟩, hcl⟩ := Al
+      cases hAl
+      refine ⟨setModel_setUv₀₀_witness, rfl, setModel_setUv₀₀_tp, ?_,
+        setModel_setUv₀₀_witness_tp⟩
+      exact setModelEmptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
+        (setModelEmptyInterp.interpTy_mem setUv₀₀.wf_tp)
+
+/-- Joint soundness of `{HoTT0.isGrpd₀_all, HoTT0.funext₀₀, HoTT0.setUv₀₀}`
+in `GroupoidModel.SetModel.uHomSeq`. -/
+theorem setModelHott₀Interp_wf_all : setModelHott₀Interp.Wf hott₀AllAxioms :=
+  setModelHott₀Interp_wf_of_mem fun c Al eq => by
+    unfold hott₀AllAxioms hott₀BothAxioms CheckedAx.snocAxioms Axioms.snoc at eq
+    split_ifs at eq with h1 h2 h3
+    · cases eq; exact Or.inr (Or.inr ⟨h1, rfl⟩)
+    · cases eq; exact Or.inl ⟨h2, rfl⟩
+    · cases eq; exact Or.inr (Or.inl ⟨h3, rfl⟩)
+    · cases eq
+
+theorem setModelHott₀Interp_wf_isGrpd₀_all : setModelHott₀Interp.Wf isGrpd₀_all.snocAxioms :=
+  setModelHott₀Interp_wf_of_mem fun c Al eq => by
+    unfold CheckedAx.snocAxioms Axioms.snoc at eq
+    split_ifs at eq with h1
+    · cases eq; exact Or.inl ⟨h1, rfl⟩
+    · cases eq
+
+theorem setModelHott₀Interp_wf_funext₀₀ : setModelHott₀Interp.Wf funext₀₀.snocAxioms :=
+  setModelHott₀Interp_wf_of_mem fun c Al eq => by
+    unfold CheckedAx.snocAxioms Axioms.snoc at eq
+    split_ifs at eq with h1
+    · cases eq; exact Or.inr (Or.inl ⟨h1, rfl⟩)
+    · cases eq
+
+theorem setModelHott₀Interp_wf_setUv₀₀ : setModelHott₀Interp.Wf setUv₀₀.snocAxioms :=
+  setModelHott₀Interp_wf_of_mem fun c Al eq => by
+    unfold CheckedAx.snocAxioms Axioms.snoc at eq
+    split_ifs at eq with h1
+    · cases eq; exact Or.inr (Or.inr ⟨h1, rfl⟩)
     · cases eq
 
 instance : Fact (setModelHott₀Interp.Wf hott₀AllAxioms) := ⟨setModelHott₀Interp_wf_all⟩
-
-theorem setModelHott₀Interp_wf_setUv₀₀ : setModelHott₀Interp.Wf setUv₀₀.snocAxioms where
-  ax := by
-    intro c Al eq
-    unfold CheckedAx.snocAxioms Axioms.snoc at eq
-    split_ifs at eq with h1
-    · subst h1; cases eq
-      refine ⟨setModel_setUv₀₀_witness, rfl, setModel_setUv₀₀_tp, ?_, setModel_setUv₀₀_witness_tp⟩
-      exact setModelEmptyInterp.ofType_of_ax_le (fun _ _ _ _ h => by cases h)
-        (setModelEmptyInterp.interpTy_mem setUv₀₀.wf_tp)
-    · cases eq
-
+instance : Fact (setModelHott₀Interp.Wf isGrpd₀_all.snocAxioms) := ⟨setModelHott₀Interp_wf_isGrpd₀_all⟩
+instance : Fact (setModelHott₀Interp.Wf funext₀₀.snocAxioms) := ⟨setModelHott₀Interp_wf_funext₀₀⟩
 instance : Fact (setModelHott₀Interp.Wf setUv₀₀.snocAxioms) := ⟨setModelHott₀Interp_wf_setUv₀₀⟩
 
 /-- Semantic readout witnesses for all three axioms in `SetModel.uHomSeq`. -/
+example : setModelHott₀Interp.interpTm isGrpd₀_all.wf_val = setModel_isGrpd₀_all_witness := by
+  unfold Interpretation.interpTm Interpretation.ofTerm CheckedAx.val setModelHott₀Interp isGrpd₀_all
+  simp only [Part.pure_eq_some, Part.get_some]
+  conv => rhs; rw [← Category.id_comp setModel_isGrpd₀_all_witness]
+  congr 1
+
+example : setModelHott₀Interp.interpTm funext₀₀.wf_val = setModel_funext₀₀_witness := by
+  unfold Interpretation.interpTm Interpretation.ofTerm CheckedAx.val setModelHott₀Interp funext₀₀
+  simp only [Part.pure_eq_some, Part.get_some]
+  conv => rhs; rw [← Category.id_comp setModel_funext₀₀_witness]
+  congr 1
+
 example : setModelHott₀Interp.interpTm setUv₀₀.wf_val = setModel_setUv₀₀_witness := by
   unfold Interpretation.interpTm Interpretation.ofTerm CheckedAx.val setModelHott₀Interp setUv₀₀
   simp only [Part.pure_eq_some, Part.get_some]
