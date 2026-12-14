@@ -361,6 +361,12 @@ private theorem hott0WSetModelInterp_wf_wnatToNat_succ :
     repeat (rcases axioms_snoc_eq_some eq with h | eq; · simp [h])
     cases eq
 
+private theorem hott0WSetModelInterp_wf_wnatToNat_isEquiv :
+    hott0WSetModelInterp.Wf (defEnv HoTT0.wnatToNat_isEquiv) :=
+  hott0WSetModelInterp_wf_of_mem fun c Al eq => by
+    repeat (rcases axioms_snoc_eq_some eq with h | eq; · simp [h])
+    cases eq
+
 private theorem hott0WSetModelInterp_wf_wlistLength_nil :
     hott0WSetModelInterp.Wf (defEnv HoTT0.wlistLength_nil) :=
   hott0WSetModelInterp_wf_of_mem fun c Al eq => by
@@ -389,6 +395,8 @@ instance : Fact (hott0WSetModelInterp.Wf (defEnv HoTT0.wnatToNat_zero)) :=
   ⟨hott0WSetModelInterp_wf_wnatToNat_zero⟩
 instance : Fact (hott0WSetModelInterp.Wf (defEnv HoTT0.wnatToNat_succ)) :=
   ⟨hott0WSetModelInterp_wf_wnatToNat_succ⟩
+instance : Fact (hott0WSetModelInterp.Wf (defEnv HoTT0.wnatToNat_isEquiv)) :=
+  ⟨hott0WSetModelInterp_wf_wnatToNat_isEquiv⟩
 instance : Fact (hott0WSetModelInterp.Wf (defEnv HoTT0.wlistLength_nil)) :=
   ⟨hott0WSetModelInterp_wf_wlistLength_nil⟩
 instance : Fact (hott0WSetModelInterp.Wf (defEnv HoTT0.wlistLength_cons)) :=
@@ -415,6 +423,16 @@ theorem setModel_wnatToNat_succ_tp :
     setModel_wnatToNat_succ ≫ SetModel.uHomSeq[0].tp =
       hott0WSetModelInterp.interpTy wnatToNat_succ.wf_tp :=
   hott0WSetModelInterp.interpTm_tp wnatToNat_succ.wf_val
+
+/-- Compiled equivalence `WNat ≃ Nat` (`wnatToNat_isEquiv`, exercising dependent `W.rec₀`,
+    `W.rec₀_sup`, and `funext₀₀`) in `SetModel.uHomSeq`. -/
+def setModel_wnatToNat_isEquiv : 𝟭_ Ctx.{4} ⟶ SetModel.uHomSeq[0].Tm :=
+  hott0WSetModelInterp.interpTm wnatToNat_isEquiv.wf_val
+
+theorem setModel_wnatToNat_isEquiv_tp :
+    setModel_wnatToNat_isEquiv ≫ SetModel.uHomSeq[0].tp =
+      hott0WSetModelInterp.interpTy wnatToNat_isEquiv.wf_tp :=
+  hott0WSetModelInterp.interpTm_tp wnatToNat_isEquiv.wf_val
 
 /-- Compiled `wlistLength wlistNil = 0` in `SetModel.uHomSeq`. -/
 def setModel_wlistLength_nil : 𝟭_ Ctx.{4} ⟶ SetModel.uHomSeq[1].Tm :=

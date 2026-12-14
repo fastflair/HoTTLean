@@ -112,6 +112,58 @@ hott0
           b ih)
       true (fun _ => n)
 
+hott0
+  /-- Conversion `Nat → WNat` via native `Nat.rec`. -/
+  def natToWNat : Nat → WNat :=
+    Nat.rec wnatZero (fun _ ih => wnatSucc ih)
+
+hott0
+  /-- Right inverse: `wnatToNat (natToWNat k) = k`. -/
+  def wnatToNat_natToWNat (k : Nat) : Identity (wnatToNat (natToWNat k)) k :=
+    Nat.rec wnatToNat_zero
+      (fun _ ih => trans₀ (wnatToNat_succ _) (ap₀ (fun m => Nat.succ m) ih))
+      k
+
+hott0
+  /-- Step algebra for `wnatToNat` (factored for compact dependent induction). -/
+  def wnatToNatStep (b : Bool) (_ : WNatB b → WNat) (ih : WNatB b → Nat) : Nat :=
+    Bool.rec (motive := fun b => (WNatB b → Nat) → Nat)
+      (fun _ => 0)
+      (fun ih' => Nat.succ (ih' ()))
+      b ih
+
+set_option maxHeartbeats 800000 in
+hott0
+  /-- Left inverse via genuinely dependent `W.rec₀` induction: `natToWNat (wnatToNat n) = n`. -/
+  def natToWNat_wnatToNat (n : WNat) : Identity (natToWNat (wnatToNat n)) n :=
+    W.rec₀
+      (fun w => Identity (natToWNat (wnatToNat w)) w)
+      (fun b f ih =>
+        Bool.rec
+          (motive := fun b => ∀ (f : WNatB b → WNat),
+            (∀ x : WNatB b, Identity (natToWNat (wnatToNat (f x))) (f x)) →
+            Identity (natToWNat (wnatToNat (W.sup b f))) (W.sup b f))
+          (fun f _ =>
+            trans₀
+              (ap₀ natToWNat (W.fold₀_sup wnatToNatStep false f))
+              (ap₀ (fun g => W.sup (B := WNatB) false g)
+                (funext₀₀_inv (fun e => Empty.rec (fun e' => Identity (Empty.rec (fun _ => WNat) e') (f e')) e))))
+          (fun f ih' =>
+            trans₀
+              (ap₀ natToWNat (W.fold₀_sup wnatToNatStep true f))
+              (trans₀
+                (ap₀ wnatSucc (ih' Unit.unit))
+                (ap₀ (fun g => W.sup (B := WNatB) true g)
+                  (funext₀₀_inv (fun u =>
+                    PUnit.casesOn (motive := fun x => Identity (f Unit.unit) (f x)) u .rfl₀)))))
+          b f ih)
+      n
+
+hott0
+  /-- Full synthetic equivalence `WNat ≃ Nat` combining dependent `W.rec₀`, `W.rec₀_sup`, and `funext₀₀`. -/
+  def wnatToNat_isEquiv : isEquiv₀₀ wnatToNat :=
+    ⟨natToWNat, natToWNat, natToWNat_wnatToNat, wnatToNat_natToWNat⟩
+
 /-! ## 4. Encoding 2: `WList A` (Lists over `A` as a W-Type) -/
 
 hott0

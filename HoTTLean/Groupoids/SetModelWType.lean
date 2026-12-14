@@ -11,9 +11,8 @@ Constructs the categorical level-0 semantics of well-founded trees `W A B` in
 from `witt3rd/Poly`:
 - `PolyW P` with Lambek fixed-point isomorphism `polyWLambek : P.Obj (PolyW P) ≃ PolyW P`
 - `wTy A B : Γ ⟶ DiscreteU.Ty` (fiberwise `PolyW ⟨A x, fun a => B (x, a)⟩`)
-- `wSup A B` (constructor `W.sup a f : W A B`)
-- `wRec A B P s hs` (dependent recursion/induction into any small motive `P : W A B → Type`)
-- `wRecSup A B P s hs` (propositional β-computation witness `W.rec₀ P s (W.sup a f) = s a f (fun b => W.rec₀ P s (f b))`)
+- `wSubPiTy A B` and `wSup A B` (constructor `W.sup a f : W A B`)
+(Dependent recursion `wRec` and β-rule `wRecSup` live in `SetModelWTypeRec.lean`.)
 -/
 
 @[expose] public section
