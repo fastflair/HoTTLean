@@ -2177,9 +2177,271 @@ public theorem pshGlueFam_coe_base_path_face1 {J : CubeCat}
   congr 1
   exact PartialElem.ext fun _ h => False.elim (Face.not_holds_bot h)
 
+/-- When `φ` holds along the entire line `g : J × 1 ⟶ I`, the `face` component of
+    `pshGlueFam_comp D` at `𝟙 J` reduces strictly to `D.tcomp g hφ`! -/
+public theorem pshGlueFam_comp_face_of_holds {J : CubeCat}
+    (g : CubeCat.prod J CubeCat.one ⟶ I) (hφ : φ.holds g) (ψ : Face J.dim)
+    (u : Tube (pshGlueFam D) g ψ) (a₀ : GlueElem D (CubeCat.face0 J ≫ g))
+    (hagree : ∀ {L : CubeCat} (τ : L ⟶ J) (hτ : ψ.holds τ),
+      a₀.restr τ (CubeCat.face0 J ≫ g) = u.at0.val τ hτ) :
+    ((pshGlueFam_comp D).comp g ψ u a₀ hagree).face (𝟙 J)
+      (by rw [Category.id_comp]; exact Face.holds_comp (CubeCat.face1 J) hφ) =
+    (D.tcomp g hφ).comp (𝟙 (CubeCat.prod J CubeCat.one)) ψ
+      { val := fun {L} τ hτ => (u.val τ hτ).face (𝟙 L) (by rw [Category.id_comp]; exact Face.holds_comp τ hφ)
+        nat := fun {M L} h τ hτ => by
+          have hn := u.nat h τ hτ
+          have h1 := congrArg (fun x : GlueElem D _ => x.face (𝟙 M) (by rw [Category.id_comp]; exact Face.holds_comp (h ≫ τ) hφ)) hn
+          dsimp only [pshGlueFam, GlueElem.restr] at h1
+          have h2 : (u.val τ hτ).face (𝟙 M ≫ h) (by rw [Category.id_comp]; exact Face.holds_comp (h ≫ τ) hφ) =
+              D.trestr h (τ ≫ g) (Face.holds_comp τ hφ) ((u.val τ hτ).face (𝟙 L) (by rw [Category.id_comp]; exact Face.holds_comp τ hφ)) := by
+            have hfn := (u.val τ hτ).face_nat h (𝟙 L) (by rw [Category.id_comp]; exact Face.holds_comp τ hφ)
+            exact hfn.symm
+          exact h2.symm.trans h1 }
+      (a₀.face (𝟙 J) (by rw [Category.id_comp]; exact Face.holds_comp (CubeCat.face0 J) hφ))
+      (fun {L} τ hτ => by
+        have ha := hagree τ hτ
+        have h1 := congrArg (fun x : GlueElem D _ => x.face (𝟙 L) (by rw [Category.id_comp]; exact Face.holds_comp (τ ≫ CubeCat.face0 J) hφ)) ha
+        dsimp only [GlueElem.restr] at h1
+        have h2 : a₀.face (𝟙 L ≫ τ) (by rw [Category.id_comp]; exact Face.holds_comp (τ ≫ CubeCat.face0 J) hφ) =
+            D.trestr τ (CubeCat.face0 J ≫ g) (Face.holds_comp (CubeCat.face0 J) hφ)
+              (a₀.face (𝟙 J) (by rw [Category.id_comp]; exact Face.holds_comp (CubeCat.face0 J) hφ)) :=
+          (a₀.face_nat τ (𝟙 J) (by rw [Category.id_comp]; exact Face.holds_comp (CubeCat.face0 J) hφ)).symm
+        exact h2.symm.trans h1) := by
+  dsimp only [pshGlueFam_comp, step3Extend]
+  have hφ_lift : φ.holds (cubeLift (𝟙 J) ≫ g) := by rw [cubeLift_id, Category.id_comp]; exact hφ
+  have hδ1 : (Face.subst (𝟙 J) (Face.forallOne (Face.subst g φ))).holds (𝟙 J) := by
+    rw [Face.holds_subst_iff, Category.id_comp, Face.holds_forallOne_iff, Face.holds_subst_iff]
+    exact hφ_lift
+  have hor1 : (Face.or (Face.subst (𝟙 J) ψ) (Face.subst (𝟙 J) (Face.forallOne (Face.subst g φ)))).holds (𝟙 J) :=
+    (Face.holds_or_iff _ _ _).mpr (Or.inr hδ1)
+  have hef := D.eextend_face (𝟙 J ≫ CubeCat.face1 J ≫ g)
+    (by rw [Category.id_comp]; exact Face.holds_comp (CubeCat.face1 J) hφ)
+    (B.fam.restr (𝟙 J) (CubeCat.face1 J ≫ g)
+      (B.comp.comp g ψ (unglueTube D g ψ u) a₀.base
+        (fun τ hτ => congrArg GlueElem.base (hagree τ hτ))))
+    (Face.or (Face.subst (𝟙 J) ψ) (Face.subst (𝟙 J) (Face.forallOne (Face.subst g φ))))
+    (step3PartialFiber D g ψ u a₀ hagree (𝟙 J) (by rw [Category.id_comp]; exact Face.holds_comp (CubeCat.face1 J) hφ))
+    (𝟙 J) hor1
+  have hv := congrArg FiberElem.val hef
+  dsimp only [FiberElem.restr, GlueData.toHSFam] at hv
+  rw [D.trestr_id] at hv
+  rw [hv]
+  have hpf_eq : ((step3PartialFiber D g ψ u a₀ hagree (𝟙 J)
+      (by rw [Category.id_comp]; exact Face.holds_comp (CubeCat.face1 J) hφ)).val (𝟙 J) hor1).val =
+      step2T1 D g ψ u a₀ hagree (𝟙 J ≫ 𝟙 J) (by rw [Category.id_comp]; exact hφ_lift) := by
+    dsimp only [step3PartialFiber, PartialFiber.union]
+    split_ifs with hψ1
+    · have hψ' : ψ.holds (𝟙 J ≫ 𝟙 J) :=
+        (Face.holds_subst_iff ψ (𝟙 J) (𝟙 J)).mp ((Face.eq_top_iff_mid _).mpr hψ1)
+      exact (step2T1_psi D g ψ u a₀ hagree (𝟙 J ≫ 𝟙 J) (by rw [Category.id_comp]; exact hφ_lift) hψ').symm
+    · rfl
+  rw [hpf_eq]
+  dsimp only [step2T1, step2TFill]
+  have hfill1 := (D.tcomp (cubeLift (𝟙 J ≫ 𝟙 J) ≫ g) (by rw [Category.id_comp]; exact hφ_lift)).fill_face1
+    (𝟙 (CubeCat.prod J CubeCat.one)) (Face.subst (𝟙 J ≫ 𝟙 J) ψ)
+    (step2TTube D g ψ u (𝟙 J ≫ 𝟙 J) (by rw [Category.id_comp]; exact hφ_lift))
+    (step2TBase D g a₀ (𝟙 J ≫ 𝟙 J) (by rw [Category.id_comp]; exact hφ_lift))
+    (step2TAgree D g ψ u a₀ hagree (𝟙 J ≫ 𝟙 J) (by rw [Category.id_comp]; exact hφ_lift))
+  have hid_lift : cubeLift (𝟙 J ≫ 𝟙 J) ≫ g = g := by rw [Category.id_comp, cubeLift_id, Category.id_comp]
+  have hcomp_id : ∀ (g' : CubeCat.prod J CubeCat.one ⟶ I) (hg' : g' = g) (hφ' : φ.holds g')
+      (ψ' : Face J.dim) (hψ' : ψ' = ψ)
+      (u₁ : Tube (D.toHSFam g' hφ') (𝟙 (CubeCat.prod J CubeCat.one)) ψ')
+      (b₁ : (D.toHSFam g' hφ').fiber (CubeCat.face0 J ≫ 𝟙 (CubeCat.prod J CubeCat.one))) (ha₁ : _)
+      (u₂ : Tube (D.toHSFam g hφ) (𝟙 (CubeCat.prod J CubeCat.one)) ψ)
+      (b₂ : (D.toHSFam g hφ).fiber (CubeCat.face0 J ≫ 𝟙 (CubeCat.prod J CubeCat.one))) (ha₂ : _),
+      (∀ {L} (τ : L ⟶ CubeCat.prod J CubeCat.one) (hτ₁ : (Face.subst (CubeCat.wk J) ψ').holds τ)
+        (hτ₂ : (Face.subst (CubeCat.wk J) ψ).holds τ), HEq (u₁.val τ hτ₁) (u₂.val τ hτ₂)) →
+      HEq b₁ b₂ →
+      HEq ((D.tcomp g' hφ').comp (𝟙 (CubeCat.prod J CubeCat.one)) ψ' u₁ b₁ ha₁)
+          ((D.tcomp g hφ).comp (𝟙 (CubeCat.prod J CubeCat.one)) ψ u₂ b₂ ha₂) := by
+    rintro _ rfl _ _ rfl u₁ b₁ ha₁ u₂ b₂ ha₂ hu hb
+    cases eq_of_heq hb
+    have hu_eq : u₁ = u₂ := PartialElem.ext fun τ hτ => eq_of_heq (hu τ hτ hτ)
+    subst hu_eq; rfl
+  refine eq_of_heq ((GlueData.tcast_heq D _ _).trans ((heq_of_eq hfill1).trans ?_))
+  refine hcomp_id (cubeLift (𝟙 J ≫ 𝟙 J) ≫ g) hid_lift (by rw [Category.id_comp]; exact hφ_lift)
+    (Face.subst (𝟙 J ≫ 𝟙 J) ψ) (by rw [Category.id_comp]; exact Face.subst_id ψ) _ _ _ _ _ _ ?_ ?_
+  · intro L τ hτ₁ hτ₂
+    have hτ_eq : τ ≫ cubeLift (𝟙 J ≫ 𝟙 J) = τ := by rw [Category.id_comp, cubeLift_id, Category.comp_id]
+    have h2 : ∀ (ρ₁ ρ₂ : L ⟶ CubeCat.prod J CubeCat.one), ρ₁ = ρ₂ →
+        ∀ (h₁ : (Face.subst (CubeCat.wk J) ψ).holds ρ₁) (h₂ : (Face.subst (CubeCat.wk J) ψ).holds ρ₂)
+          (hf₁ : φ.holds (𝟙 L ≫ ρ₁ ≫ g)) (hf₂ : φ.holds (𝟙 L ≫ ρ₂ ≫ g)),
+        HEq ((u.val ρ₁ h₁).face (𝟙 L) hf₁) ((u.val ρ₂ h₂).face (𝟙 L) hf₂) := by
+      rintro _ _ rfl _ _ _ _; rfl
+    exact h2 _ _ hτ_eq _ _ _ _
+  · have hb_eq : ∀ (h₁ : φ.holds (𝟙 J ≫ CubeCat.face0 J ≫ g)) (h₂ : φ.holds (𝟙 J ≫ CubeCat.face0 J ≫ g)),
+        HEq (a₀.face (𝟙 J) h₁) (a₀.face (𝟙 J) h₂) := fun _ _ => HEq.rfl
+    exact (GlueData.tcast_heq D _ _).trans (hb_eq _ _)
+
 /-- The fibrant CCHM `Glue` family `fibGlueFam D : FibFam.{u} I`! -/
 @[expose] public def fibGlueFam : FibFam.{u} I :=
   ⟨pshGlueFam D, pshGlueFam_comp D⟩
+
+/-- Pull back `GlueData B φ` along `f : K ⟶ I`. -/
+@[expose] public def GlueData.pull {K : CubeCat} (f : K ⟶ I) :
+    GlueData (B.pull f) (Face.subst f φ) where
+  tfiber σ hσ := D.tfiber (σ ≫ f) ((Face.holds_subst_iff φ f σ).mp hσ)
+  trestr τ σ hσ x := D.trestr τ (σ ≫ f) ((Face.holds_subst_iff φ f σ).mp hσ) x
+  trestr_id σ hσ x := D.trestr_id (σ ≫ f) ((Face.holds_subst_iff φ f σ).mp hσ) x
+  trestr_comp τ₁ τ₂ σ hσ x := D.trestr_comp τ₁ τ₂ (σ ≫ f) ((Face.holds_subst_iff φ f σ).mp hσ) x
+  tcomp σ hσ := D.tcomp (σ ≫ f) ((Face.holds_subst_iff φ f σ).mp hσ)
+  tcomp_natural τ σ hσ := D.tcomp_natural τ (σ ≫ f) ((Face.holds_subst_iff φ f σ).mp hσ)
+  emap σ hσ x := D.emap (σ ≫ f) ((Face.holds_subst_iff φ f σ).mp hσ) x
+  emap_restr τ σ hσ x := D.emap_restr τ (σ ≫ f) ((Face.holds_subst_iff φ f σ).mp hσ) x
+  eextend σ hσ b ψ u := D.eextend (σ ≫ f) ((Face.holds_subst_iff φ f σ).mp hσ) b ψ u
+  eextend_face σ hσ b ψ u := D.eextend_face (σ ≫ f) ((Face.holds_subst_iff φ f σ).mp hσ) b ψ u
+  eextend_natural τ σ hσ b ψ u := D.eextend_natural τ (σ ≫ f) ((Face.holds_subst_iff φ f σ).mp hσ) b ψ u
+
+/-- Forgetful isomorphism `GlueElem (D.pull f) σ → GlueElem D (σ ≫ f)`. -/
+@[expose] public def GlueElem.unpull {K : CubeCat} (f : K ⟶ I) {L : CubeCat} {σ : L ⟶ K}
+    (x : GlueElem (D.pull f) σ) : GlueElem D (σ ≫ f) where
+  base := x.base
+  face τ hτ := x.face τ ((Face.holds_subst_iff φ f (τ ≫ σ)).mpr hτ)
+  face_nat h τ hτ := x.face_nat h τ ((Face.holds_subst_iff φ f (τ ≫ σ)).mpr hτ)
+  coh τ hτ := x.coh τ ((Face.holds_subst_iff φ f (τ ≫ σ)).mpr hτ)
+
+/-- Base-change naturality of `pshGlueFam_comp` under `GlueData.pull f`:
+    composing in `D.pull f` along `g` equals composing in `D` along `g ≫ f`! -/
+public theorem pshGlueFam_comp_pull {K : CubeCat} (f : K ⟶ I) {L : CubeCat}
+    (g : CubeCat.prod L CubeCat.one ⟶ K) (ψ : Face L.dim)
+    (u : Tube (pshGlueFam (D.pull f)) g ψ)
+    (a₀ : GlueElem (D.pull f) (CubeCat.face0 L ≫ g))
+    (hagree : ∀ {M : CubeCat} (τ : M ⟶ L) (hτ : ψ.holds τ),
+      a₀.restr τ (CubeCat.face0 L ≫ g) = u.at0.val τ hτ) :
+    GlueElem.unpull D f ((pshGlueFam_comp (D.pull f)).comp g ψ u a₀ hagree) =
+    (pshGlueFam_comp D).comp (g ≫ f) ψ
+      { val := fun τ hτ => GlueElem.unpull D f (u.val τ hτ)
+        nat := fun h τ hτ => congrArg (GlueElem.unpull D f) (u.nat h τ hτ) }
+      (GlueElem.unpull D f a₀)
+      (fun τ hτ => congrArg (GlueElem.unpull D f) (hagree τ hτ)) := by
+  let u' : Tube (pshGlueFam D) (g ≫ f) ψ :=
+    { val := fun τ hτ => GlueElem.unpull D f (u.val τ hτ)
+      nat := fun h τ hτ => congrArg (GlueElem.unpull D f) (u.nat h τ hτ) }
+  let a₀' : GlueElem D (CubeCat.face0 L ≫ g ≫ f) := GlueElem.unpull D f a₀
+  have hagree' : ∀ {M : CubeCat} (τ : M ⟶ L) (hτ : ψ.holds τ),
+      a₀'.restr τ (CubeCat.face0 L ≫ g ≫ f) = u'.at0.val τ hτ :=
+    fun τ hτ => congrArg (GlueElem.unpull D f) (hagree τ hτ)
+  have hstep3 : ∀ {M : CubeCat} (σ : M ⟶ L) (hσ : φ.holds (σ ≫ CubeCat.face1 L ≫ g ≫ f)),
+      step3Extend (D.pull f) g ψ u a₀ hagree σ ((Face.holds_subst_iff φ f _).mpr hσ) =
+      step3Extend D (g ≫ f) ψ u' a₀' hagree' σ hσ := by
+    intro M σ hσ
+    dsimp only [step3Extend, GlueData.pull]
+    have hface_eq : Face.or (Face.subst σ ψ) (Face.subst σ (Face.forallOne (Face.subst g (Face.subst f φ)))) =
+        Face.or (Face.subst σ ψ) (Face.subst σ (Face.forallOne (Face.subst (g ≫ f) φ))) := by
+      rw [face_subst_comp]
+    have hext_congr : ∀ (b : (B.fam.pull (σ ≫ CubeCat.face1 L ≫ g ≫ f)).fiber (𝟙 M))
+        (χ₁ χ₂ : Face M.dim) (hχ : χ₁ = χ₂)
+        (pf₁ : PartialFiber _ _ _ (𝟙 M) b χ₁) (pf₂ : PartialFiber _ _ _ (𝟙 M) b χ₂),
+        (∀ {N} (τ : N ⟶ M) (h₁ : χ₁.holds τ) (h₂ : χ₂.holds τ), pf₁.val τ h₁ = pf₂.val τ h₂) →
+        D.eextend (σ ≫ CubeCat.face1 L ≫ g ≫ f) hσ b χ₁ pf₁ =
+        D.eextend (σ ≫ CubeCat.face1 L ≫ g ≫ f) hσ b χ₂ pf₂ := by
+      rintro b _ _ rfl pf₁ pf₂ hv
+      have : pf₁ = pf₂ := by
+        rcases pf₁ with ⟨v₁, _⟩; rcases pf₂ with ⟨v₂, _⟩
+        congr; funext N τ hτ; exact hv τ hτ hτ
+      subst this; rfl
+    refine hext_congr _ _ _ hface_eq _ _ fun {N} τ h₁ h₂ => ?_
+    dsimp only [step3PartialFiber, PartialFiber.union]
+    split_ifs with hψ
+    · rfl
+    · have hφ_lift : φ.holds (cubeLift (τ ≫ σ) ≫ g ≫ f) := by
+        rcases (Face.holds_or_iff _ _ _).mp h₂ with hL | hR
+        · exact False.elim (hψ ((Face.eq_top_iff_mid _).mp hL))
+        · have hR' := (Face.holds_subst_iff _ σ τ).mp hR
+          exact (Face.holds_subst_iff φ (g ≫ f) _).mp ((Face.holds_forallOne_iff _ _).mp hR')
+      have hfill_eq : step2TFill (D.pull f) g ψ u a₀ hagree (τ ≫ σ) ((Face.holds_subst_iff φ f _).mpr hφ_lift) =
+          step2TFill D (g ≫ f) ψ u' a₀' hagree' (τ ≫ σ) hφ_lift := by
+        dsimp only [step2TFill, GlueData.pull]
+        have hfc : ∀ (c : CompStruct (D.toHSFam (cubeLift (τ ≫ σ) ≫ g ≫ f) hφ_lift))
+            (t₁ t₂ : Tube _ (𝟙 (CubeCat.prod N CubeCat.one)) (Face.subst (τ ≫ σ) ψ)) (_ht : t₁ = t₂)
+            (b₁ b₂ : _) (_hb : b₁ = b₂) (ha₁ ha₂),
+            c.fill (𝟙 _) (Face.subst (τ ≫ σ) ψ) t₁ b₁ ha₁ = c.fill (𝟙 _) (Face.subst (τ ≫ σ) ψ) t₂ b₂ ha₂ := by
+          rintro _ _ _ rfl _ _ rfl _ _; rfl
+        exact hfc _ (step2TTube (D.pull f) g ψ u (τ ≫ σ) ((Face.holds_subst_iff φ f _).mpr hφ_lift))
+          (step2TTube D (g ≫ f) ψ u' (τ ≫ σ) hφ_lift) (PartialElem.ext fun _ _ => rfl)
+          (step2TBase (D.pull f) g a₀ (τ ≫ σ) ((Face.holds_subst_iff φ f _).mpr hφ_lift))
+          (step2TBase D (g ≫ f) a₀' (τ ≫ σ) hφ_lift)
+          (eq_of_heq ((GlueData.tcast_heq (D.pull f) _ _).trans (GlueData.tcast_heq D _ _).symm)) _ _
+      apply FiberElem.ext
+      · dsimp only [step2T1, GlueData.pull]
+        exact eq_of_heq ((GlueData.tcast_heq (D.pull f) _ _).trans
+          ((heq_of_eq (congrArg (D.trestr (CubeCat.face1 N) _ _) hfill_eq)).trans
+            (GlueData.tcast_heq D _ _).symm))
+      · dsimp only [step2Omega, GlueData.pull]
+        have hbc : ∀ (χ : Face (CubeCat.prod N CubeCat.one).dim)
+            (t₁ t₂ : Tube B.fam (cubeLift (CubeCat.wk N) ≫ cubeLift (τ ≫ σ) ≫ g ≫ f) χ) (_ht : t₁ = t₂)
+            (b : _) (ha₁ ha₂),
+            B.comp.comp (cubeLift (CubeCat.wk N) ≫ cubeLift (τ ≫ σ) ≫ g ≫ f) χ t₁ b ha₁ =
+            B.comp.comp (cubeLift (CubeCat.wk N) ≫ cubeLift (τ ≫ σ) ≫ g ≫ f) χ t₂ b ha₂ := by
+          rintro _ _ _ rfl _ _ _; rfl
+        refine congrArg (cast _) (hbc _ _ _ (PartialElem.ext fun τ₁ hτ₁ => ?_) _ _ _)
+        dsimp only [PartialElem.union, PartialElem.ofTotal]
+        by_cases hc1 : (Face.subst τ₁ ((Face.subst (CubeCat.prod N CubeCat.one).wk (Face.eq0 (CubeCat.snd N CubeCat.one 0))).or
+            (Face.subst (CubeCat.prod N CubeCat.one).wk (Face.eq1 (CubeCat.snd N CubeCat.one 0))))).1 (fun _ => .mid) = true
+        · simp only [hc1, ↓reduceDIte]
+          by_cases hc2 : (Face.subst τ₁ (Face.subst (CubeCat.prod N CubeCat.one).wk (Face.eq0 (CubeCat.snd N CubeCat.one 0)))).1 (fun _ => .mid) = true
+          · simp only [hc2, ↓reduceDIte]
+            exact congrArg (fun x => B.fam.restr τ₁ _ (B.fam.restr (cubeLift (CubeCat.wk N)) _ (D.emap _ _ x))) hfill_eq
+          · simp [hc2]
+            have hbf : (B.pull f).comp.fill g ψ (unglueTube (D.pull f) g ψ u) a₀.base
+                (fun τ' hτ' => congrArg GlueElem.base (hagree τ' hτ')) =
+                B.comp.fill (g ≫ f) ψ (unglueTube D (g ≫ f) ψ u') a₀'.base
+                (fun τ' hτ' => congrArg GlueElem.base (hagree' τ' hτ')) := by
+              dsimp only [FibFam.pull, CompStruct.pull, CompStruct.fill]
+              have hcc : ∀ (χ : Face (CubeCat.prod L CubeCat.one).dim)
+                  (t₁ t₂ : Tube B.fam (CompStruct.connMeet L ≫ g ≫ f) χ) (_ht : t₁ = t₂)
+                  (b : _) (ha₁ ha₂),
+                  B.comp.comp (CompStruct.connMeet L ≫ g ≫ f) χ t₁ b ha₁ =
+                  B.comp.comp (CompStruct.connMeet L ≫ g ≫ f) χ t₂ b ha₂ := by
+                rintro _ _ _ rfl _ _ _; rfl
+              exact congrArg (cast _) (hcc _ _ _ (PartialElem.ext fun τ₂ hτ₂ => by
+                dsimp only [PartialElem.union, CompStruct.fillTubeLeft, CompStruct.fillTubeRight]
+                split_ifs <;> rfl) _ _ _)
+            exact congrArg (fun x => B.fam.restr τ₁ _ (B.fam.restr (cubeLift (CubeCat.wk N) ≫ cubeLift (τ ≫ σ)) (g ≫ f) x)) hbf
+        · simp [hc1]; rfl
+  apply GlueElem.ext
+  · dsimp only [GlueElem.unpull, pshGlueFam_comp, step4B1]
+    have hface_eq : Face.or (Face.subst (CubeCat.face1 L ≫ g) (Face.subst f φ)) ψ =
+        Face.or (Face.subst (CubeCat.face1 L ≫ g ≫ f) φ) ψ := by
+      rw [face_subst_comp, Category.assoc]
+    have hcomp_congr : ∀ (χ₁ χ₂ : Face L.dim) (_hχ : χ₁ = χ₂)
+        (t₁ : Tube B.fam (CubeCat.wk L ≫ CubeCat.face1 L ≫ g ≫ f) χ₁)
+        (t₂ : Tube B.fam (CubeCat.wk L ≫ CubeCat.face1 L ≫ g ≫ f) χ₂)
+        (b₁ b₂ : B.fam.fiber (CubeCat.face0 L ≫ CubeCat.wk L ≫ CubeCat.face1 L ≫ g ≫ f))
+        (_hb : b₁ = b₂) (ha₁ ha₂),
+        (∀ {N} (τ : N ⟶ CubeCat.prod L CubeCat.one)
+          (h₁ : (Face.subst (CubeCat.wk L) χ₁).holds τ)
+          (h₂ : (Face.subst (CubeCat.wk L) χ₂).holds τ), t₁.val τ h₁ = t₂.val τ h₂) →
+        B.comp.comp (CubeCat.wk L ≫ CubeCat.face1 L ≫ g ≫ f) χ₁ t₁ b₁ ha₁ =
+        B.comp.comp (CubeCat.wk L ≫ CubeCat.face1 L ≫ g ≫ f) χ₂ t₂ b₂ ha₂ := by
+      rintro _ _ rfl t₁ t₂ _ _ rfl ha₁ ha₂ hv
+      have : t₁ = t₂ := PartialElem.ext fun τ hτ => hv τ hτ hτ
+      subst this; rfl
+    refine congrArg (cast _) (hcomp_congr _ _ hface_eq _ _ _ _ ?_ _ _ fun {N} τ h₁ h₂ => ?_)
+    · have hbc : ∀ (t₁ t₂ : Tube B.fam (g ≫ f) ψ) (_ht : t₁ = t₂) (b : _) (ha₁ ha₂),
+          B.comp.comp (g ≫ f) ψ t₁ b ha₁ = B.comp.comp (g ≫ f) ψ t₂ b ha₂ := by
+        rintro _ _ rfl _ _ _; rfl
+      exact congrArg (cast _) (hbc _ _ (PartialElem.ext fun _ _ => rfl) _ _ _)
+    dsimp only [PartialElem.union]
+    have hcond : (Face.subst τ (Face.subst (CubeCat.wk L) (Face.subst (CubeCat.face1 L ≫ g) (Face.subst f φ)))).1 (fun _ => .mid) =
+        (Face.subst τ (Face.subst (CubeCat.wk L) (Face.subst (CubeCat.face1 L ≫ g ≫ f) φ))).1 (fun _ => .mid) := by
+      rw [face_subst_comp (CubeCat.face1 L ≫ g) f φ, Category.assoc]
+    by_cases hc : (Face.subst τ (Face.subst (CubeCat.wk L) (Face.subst (CubeCat.face1 L ≫ g) (Face.subst f φ)))).1 (fun _ => .mid) = true
+    · have hc' : (Face.subst τ (Face.subst (CubeCat.wk L) (Face.subst (CubeCat.face1 L ≫ g ≫ f) φ))).1 (fun _ => .mid) = true :=
+        hcond ▸ hc
+      simp only [hc, hc', ↓reduceDIte]
+      have hφ_rhs : φ.holds ((τ ≫ CubeCat.wk L) ≫ CubeCat.face1 L ≫ g ≫ f) :=
+        (Face.holds_subst_iff φ _ (τ ≫ CubeCat.wk L)).mp
+          ((Face.holds_subst_iff _ (CubeCat.wk L) τ).mp ((Face.eq_top_iff_mid _).mpr hc'))
+      exact congrArg (fun x => cast _ (B.fam.restr (CubeCat.pair (𝟙 N) (τ ≫ CubeCat.snd L CubeCat.one ≫ CubeCat.rev)) _ x.path))
+        (hstep3 (τ ≫ CubeCat.wk L) hφ_rhs)
+    · have hc' : ¬ (Face.subst τ (Face.subst (CubeCat.wk L) (Face.subst (CubeCat.face1 L ≫ g ≫ f) φ))).1 (fun _ => .mid) = true :=
+        fun h' => hc (hcond.symm ▸ h')
+      simp only [hc, hc']
+      rfl
+  · intro M σ hσ
+    dsimp only [GlueElem.unpull, pshGlueFam_comp]
+    exact congrArg FiberElem.val (hstep3 σ hσ)
 
 end Cubical
 

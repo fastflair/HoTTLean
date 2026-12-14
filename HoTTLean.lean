@@ -42,6 +42,11 @@ import HoTTLean.Cubical.Glue
 import HoTTLean.Cubical.Univalence
 import HoTTLean.Cubical.Unstructured
 import HoTTLean.Cubical.UnstructuredId
+import HoTTLean.Cubical.SwanId
+import HoTTLean.Cubical.CoeEquiv
+import HoTTLean.Cubical.UniverseFib
+import HoTTLean.Cubical.UHomSeqModel
+import HoTTLean.Cubical.UHomSeqId
 import HoTTLean.Model.Unstructured.Interpretation
 import HoTTLean.Model.Unstructured.InternalTheory
 import HoTTLean.Frontend.Commands
