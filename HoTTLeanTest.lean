@@ -13,3 +13,4 @@ import HoTTLeanTest.trunc_quot_semantics
 import HoTTLeanTest.wtype
 import HoTTLeanTest.wtype_semantics
 import HoTTLeanTest.cubical
+import HoTTLeanTest.cubical_kan
