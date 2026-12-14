@@ -9,13 +9,13 @@ Compiles synthetic MLTT definitions written in the `SynthLean` DSL directly into
 cumulative 4-level cubical sets model `Cubical.cubicalUHomSeq : UHomSeq cSet.{4}`
 (with universe fibrancy, Russell embeddings, `PiSeq`, `SigSeq`, Andrew Swan's strict
 `IdSeq`, `FiniteSeq`, and `NatSeq`), exercising:
-- Path symmetry (`symm`) and transitivity (`trans`) via strict Paulin–Mohring `J` on
-  general (non-discrete) fibrant motives,
-- `J`-computation on `refl` (`symm_refl`, `trans_refl_r`),
-- Large elimination on `Bool` (`true ≠ false` into `Empty`),
-- Dependent `Nat` recursion (`add`, `add_zero`, `add_succ`),
-- Cumulative universe polymorphism (`Type 0 : Type 1 : Type 2`),
-- `Pi` and `Sigma` types with dependent projections.
+- Path symmetry (`id_symm`, `id_symm_u1`) and transitivity (`id_trans`) via strict
+  Paulin–Mohring `J` on general (non-discrete) fibrant motives,
+- `J`-computation on `refl` (`id_symm_refl`) and general fibrant `transport`,
+- Dependent and large elimination on `Bool` (`bnot`, `bnot_bnot`, `true_ne_false` into `Empty`),
+- Dependent `Nat` recursion (`nat_add`, `zero_add`),
+- Cumulative universe polymorphism (`Type 0 : Type 1 : Type 2`, `poly_id_u2`),
+- `Pi` and `Sigma` types with dependent projections (`prod_swap`).
 -/
 
 declare_theory cubical_mltt
@@ -49,9 +49,13 @@ cubical_mltt def transport (A : Type) (P : A → Type) (x y : A)
     (p : @Identity A x y) (u : P x) : P y :=
   @Identity.rec A x (fun z _ => P z) u y p
 
--- `Bool` negation and large-elimination proof of `true ≠ false`.
+-- `Bool` negation, dependent `bnot_bnot`, and large-elimination proof of `true ≠ false`.
 cubical_mltt def bnot (b : Bool) : Bool :=
   Bool.rec (motive := fun _ => Bool) true false b
+
+cubical_mltt def bnot_bnot (b : Bool) : @Identity Bool (bnot (bnot b)) b :=
+  Bool.rec (motive := fun x => @Identity Bool (bnot (bnot x)) x)
+    (@Identity.refl Bool false) (@Identity.refl Bool true) b
 
 cubical_mltt def true_ne_false (h : @Identity Bool true false) : Empty :=
   @Identity.rec Bool true (fun b _ => Bool.rec (motive := fun _ => Type) Empty Unit b)
@@ -130,7 +134,14 @@ theorem cubical_transport_tp :
     cubical_transport ≫ Cubical.cubicalUHomSeq[1].tp = cubicalInterp.interpTy transport.wf_tp :=
   cubicalInterp.interpTm_tp transport.wf_val
 
--- 4. Large Bool elimination: `true ≠ false`
+-- 4. Dependent & large Bool elimination: `bnot_bnot` and `true ≠ false`
+noncomputable def cubical_bnot_bnot :=
+  cubicalInterp.interpTm bnot_bnot.wf_val
+
+theorem cubical_bnot_bnot_tp :
+    cubical_bnot_bnot ≫ Cubical.cubicalUHomSeq[0].tp = cubicalInterp.interpTy bnot_bnot.wf_tp :=
+  cubicalInterp.interpTm_tp bnot_bnot.wf_val
+
 noncomputable def cubical_true_ne_false :=
   cubicalInterp.interpTm true_ne_false.wf_val
 

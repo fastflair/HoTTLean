@@ -1,7 +1,6 @@
 module
 
 public import HoTTLean.Cubical.Glue
-public import HoTTLean.Cubical.PiSigma
 
 /-!
 # Kan Coercion is a Cubical Equivalence (`HoTTLean.Cubical.CoeEquiv`)
