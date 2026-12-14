@@ -37,6 +37,9 @@ import HoTTLean.Cubical.PresheafModel
 import HoTTLean.Cubical.Kan
 import HoTTLean.Cubical.Fibrations
 import HoTTLean.Cubical.PiSigma
+import HoTTLean.Cubical.Equiv
+import HoTTLean.Cubical.Glue
+import HoTTLean.Cubical.Univalence
 import HoTTLean.Model.Unstructured.Interpretation
 import HoTTLean.Model.Unstructured.InternalTheory
 import HoTTLean.Frontend.Commands

@@ -14,3 +14,4 @@ import HoTTLeanTest.wtype
 import HoTTLeanTest.wtype_semantics
 import HoTTLeanTest.cubical
 import HoTTLeanTest.cubical_kan
+import HoTTLeanTest.cubical_univalence
