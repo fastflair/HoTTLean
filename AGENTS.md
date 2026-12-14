@@ -4,7 +4,8 @@ Lean `4.36.0` + Mathlib `v4.36.0` fork of `sinhp/HoTTLean`: deep embedding of ML
 
 ## Invariants
 
-- **Zero `sorry` / custom `axiom` in `HoTTLean/`:** Never introduce `sorry`, `admit`, or custom `axiom` in `HoTTLean/` or semantic test suites (`HoTTLeanTest/{unitt,hott0,magma,poly}.lean`). Only the pre-existing `SynthLean.EqTp.inv_*` axioms in `HoTTLean/Syntax/Injectivity.lean` are permitted.
+- **Zero `sorry` / custom `axiom` in `HoTTLean/`:** Never introduce `sorry`, `admit`, or custom `axiom` in `HoTTLean/` or semantic test suites (`HoTTLeanTest/{unitt,hott0,magma,poly,finite,nat,circle*,trunc_quot*,wtype*}.lean`). Only the pre-existing `SynthLean.EqTp.inv_*` axioms in `HoTTLean/Syntax/Injectivity.lean` are permitted.
+- **Joint-soundness regression invariants:** Preserve `circleSetModelInterp_wf_all` (12 axioms), `hott0FullSetModelInterp_wf_all` (23 axioms), and `hott0WSetModelInterp_wf_all` (27 axioms) in `GroupoidModel.SetModel.uHomSeq`.
 - **Lean `4.36.0` `module` hygiene:** Put `module` on line 1 and wrap exported APIs in `@[expose] public section ... end` across `HoTTLean/`, `ForPoly`, and `Model/Natural/*`.
 - **`Ctx` / `SetModel` proof hygiene:** Avoid `rw` on goals containing `Δ : Ctx` or `Γ.1` under `implicit` transparency (it fails due to `Ctx` vs. `Bundled Groupoid`); use pure term proofs (`Eq.trans`, `congrArg`, `subst`) and annotate `toCoreAsSmallEquiv` universes explicitly.
 - **No builds on `roger`:** `roger` has `/etc/vbm/no-build-host`. Run all `lake` commands on `mcfeely`.
@@ -29,8 +30,8 @@ Confirm axioms on new theorems via `lake env lean --stdin` with `#print axioms <
 - `HoTTLean/Typechecker/` — certifying NbE typechecker with syntactic fast-paths (`#142`).
 - `HoTTLean/Frontend/` — SynthLean elaborator and commands, including universe-polymorphic monomorphization (`#143`).
 - `HoTTLean/Model/` — `Unstructured/` (`UnstructuredUniverse`, `UHom`, `Interpretation`, `InternalTheory`) and `Natural/` (`NaturalModel`, `Pi`, `Sigma`, `Id`).
-- `HoTTLean/Groupoids/` — Groupoid model (`UnstructuredModel`, `Pi`, `Sigma`, `Id`, `Truncated`, `Funext`, `FunextEquiv*`, `SetUnivalenceRefutation`) and Set-Univalent Groupoid model (`SetModel`, `SetModelWitnesses`, `SetModelUnivalence`, `SetModelUnivalenceBridge`).
-- `HoTTLeanTest/` — `basic.lean`, `import.lean`, `poly.lean` (universe polymorphism), `unitt.lean` (full UniTT Groupoid semantics), `hott0.lean` (`{isGrpd₀_all, funext₀₀}` soundness + `setUv₀₀` refutation in `uHomSeq`; full `{isGrpd₀_all, funext₀₀, setUv₀₀}` joint soundness in `SetModel.uHomSeq`), `magma.lean` (Magma SIP).
+- `HoTTLean/Groupoids/` — Groupoid model (`UnstructuredModel`, `Pi`, `Sigma`, `Id`, `FiniteTypes`, `NatType`, `Truncated`, `Funext`, `FunextEquiv*`, `SetUnivalenceRefutation`) and Set-Univalent Groupoid model (`SetModel`, `SetModelFiniteTypes`, `SetModelNatType`, `SetModelWitnesses`, `SetModelUnivalence*`, `Circle*` for M1 `S¹`, `SetModelTrunc*`/`SetModelQuot*` for M1.5 `Trunc`+`SetQuot`, and `SetModelWType*` for M2.3 `Poly.{0}`-backed W-types).
+- `HoTTLeanTest/` — `basic.lean`, `import.lean`, `poly.lean`, `unitt.lean`, `hott0.lean`, `magma.lean`, `finite.lean`, `nat.lean`, `circle{,_semantics}.lean` (M1 $\pi_1(S^1) \simeq \mathbb{Z}$, 12-axiom soundness), `trunc_quot{,_semantics}.lean` (M1.5 `Trunc`+`SetQuot`, 23-axiom soundness), and `wtype{,_semantics}.lean` (M2.3 W-types + `WNat ≃ Nat`, 27-axiom soundness `hott0WSetModelInterp_wf_all`).
 - `README.md` — upstream-fork overview and usage guide (kept separate from `AGENTS.md` because this is an upstream fork).
 - `lean-toolchain`, `lakefile.toml`, `lake-manifest.json` — Lean `4.36.0` / Mathlib `v4.36.0` / `witt3rd/Poly` manifest.
 

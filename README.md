@@ -7,7 +7,7 @@ as well as of category-theoretic models of Martin-Löf type theories in general,
 together with a proof mode for developing mathematics synthetically in those type theories.
 
 It currently contains the following components (all `sorry`-free in `HoTTLean/`):
-- A deep embedding of MLTT syntax with Π, Σ, Id types, and base constants (`HoTTLean.Syntax`).
+- A deep embedding of MLTT syntax with Π, Σ, Id, native `Empty`/`Unit`/`Bool`/`Nat` types (with large elimination), and base constants (`HoTTLean.Syntax`).
 - **SynthLean**, a proof assistant for these deeply embedded theories (`HoTTLean.Frontend`),
   supporting universe-polymorphic `def`s and `axiom`s via on-demand monomorphization
   and backed by a certifying typechecker (`HoTTLean.Typechecker`) with syntactic fast-paths.
@@ -35,6 +35,10 @@ This fork (tracking [sinhp/HoTTLean](https://github.com/sinhp/HoTTLean)) include
   - **HoTT0 in `GroupoidModel.uHomSeq`** (`HoTTLean/Groupoids/{Truncated,FunextEquiv*,SetUnivalenceRefutation}.lean`, `HoTTLeanTest/hott0.lean`): Joint soundness of `{HoTT0.isGrpd₀_all, HoTT0.funext₀₀}` (`hott₀Interp_wf_both`), plus a formal **refutation** of `HoTT0.setUv₀₀` in `GroupoidModel.uHomSeq` (`not_exists_setUv₀₀_witness`, via `Discrete Unit` vs. `Codiscrete Bool`).
   - **HoTT0 in `GroupoidModel.SetModel.uHomSeq`** (`HoTTLean/Groupoids/{SetModel,SetModelWitnesses,SetModelUnivalence,SetModelUnivalenceBridge}.lean`, `HoTTLeanTest/hott0.lean`): Set-univalent groupoid model whose level-0 universe classifies `Core (AsSmall (Type 0))` inside `Grpd.{4, 4}`, proving **joint soundness of all three `HoTT0` axioms** `{HoTT0.isGrpd₀_all, HoTT0.funext₀₀, HoTT0.setUv₀₀}` (`setModelHott₀Interp_wf_all`) with kernel-checked `equateTp`/`equateTm` bridges and semantic readout witnesses.
   - **Magma SIP** (`HoTTLeanTest/magma.lean`): Structure Identity Principle for set-magmas in `hott0` (`sinhp/HoTTLean#172`).
+  - **Native Inductives (`M2.1`–`M2.2`)** (`HoTTLean/Groupoids/{FiniteTypes,NatType,SetModelFiniteTypes,SetModelNatType}.lean`, `HoTTLeanTest/{finite,nat}.lean`): Native `Empty`, `Unit`, `Bool`, and `Nat` with large elimination wired end-to-end across syntax, NbE, frontend, `GroupoidModel.uHomSeq`, and `SetModel.uHomSeq`.
+  - **Circle 1-HIT & $\pi_1(S^1) \simeq \mathbb{Z}$ (`M1`)** (`HoTTLean/Groupoids/Circle*.lean`, `HoTTLeanTest/{circle,circle_semantics}.lean`): Level-1 delooping groupoid $B\mathbb{Z}$ semantics for `S1` + `funext₀₁`, synthetic encode–decode proof of $\pi_1(S^1) \simeq \mathbb{Z}$, and 12-axiom joint soundness (`circleSetModelInterp_wf_all`) with end-to-end `SetModel.uHomSeq` compilation.
+  - **Propositional Truncation & Set Quotients (`M1.5`)** (`HoTTLean/Groupoids/SetModel{TruncQuot,TruncBridge,QuotBridge*}.lean`, `HoTTLeanTest/{trunc_quot,trunc_quot_semantics}.lean`): Fiberwise `Trunc` and `SetQuot` at level 0, 23-axiom joint soundness (`hott0FullSetModelInterp_wf_all`), and compiled universal-property & quotient-descent theorems.
+  - **`Poly.{0}`-Backed W-Types (`M2.3`)** (`HoTTLean/Groupoids/SetModelWType*.lean`, `HoTTLeanTest/{wtype,wtype_semantics}.lean`): `Poly.{0}` Lambek fixed-point semantics (`polyWLambek`) for `W`, `W.sup`, `W.rec₀`, `W.rec₀_sup`, synthetic encodings (`WNat` with full dependent `WNat ≃ Nat`, `WList`, `WBinTree`), and **27-axiom joint soundness** (`hott0WSetModelInterp_wf_all`) as the current joint-soundness invariant in `GroupoidModel.SetModel.uHomSeq`.
 
 Documentation of the Lean code can be found
 [here](https://sinhp.github.io/HoTTLean/docs/).
@@ -75,6 +79,10 @@ can be found under `HoTTLeanTest/` (all verified by `lake test`):
 - `HoTTLeanTest/unitt` specifies UniTT (unit type + function extensionality) and proves its full soundness in `GroupoidModel.uHomSeq`.
 - `HoTTLeanTest/hott0` defines HoTT0 (`isGrpd₀_all`, `funext₀₀`, `setUv₀₀`), proves `{isGrpd₀_all, funext₀₀}` soundness and `setUv₀₀` refutation in `GroupoidModel.uHomSeq`, and proves full joint soundness of `{isGrpd₀_all, funext₀₀, setUv₀₀}` in `GroupoidModel.SetModel.uHomSeq`.
 - `HoTTLeanTest/magma` proves the Structure Identity Principle (SIP) for set-magmas in `hott0`.
+- `HoTTLeanTest/finite` and `HoTTLeanTest/nat` exercise native `Empty`, `Unit`, `Bool`, and `Nat` with large elimination across both models.
+- `HoTTLeanTest/circle` and `HoTTLeanTest/circle_semantics` prove $\pi_1(S^1) \simeq \mathbb{Z}$ synthetically and compile it into `SetModel.uHomSeq` under 12-axiom joint soundness (`circleSetModelInterp_wf_all`).
+- `HoTTLeanTest/trunc_quot` and `HoTTLeanTest/trunc_quot_semantics` add propositional truncation and set quotients under 23-axiom joint soundness (`hott0FullSetModelInterp_wf_all`).
+- `HoTTLeanTest/wtype` and `HoTTLeanTest/wtype_semantics` add `Poly.{0}`-backed W-types (`WNat ≃ Nat`, `WList`, `WBinTree`) under 27-axiom joint soundness (`hott0WSetModelInterp_wf_all`).
 
 ### Can I contribute to HoTTLean?
 
