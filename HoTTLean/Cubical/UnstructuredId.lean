@@ -1,7 +1,6 @@
 module
 
 public import HoTTLean.Cubical.Unstructured
-public import HoTTLean.Cubical.Univalence
 
 /-!
 # Unstructured Identity Types (`PolymorphicIdIntro`) & Cubical Path-J on `fibU`
@@ -15,7 +14,6 @@ Wires cubical `Path` types (`fibPathFam`) into `Model.UnstructuredUniverse` on `
    `i ↦ (p(i), λ j. p(i ∧ j))` from `(a, refl a)` to `(y, p)` in `motiveCtx`, and transports `c`
    along `C` via Kan coercion (`CompStruct.coe`), giving:
    - strict typing (`fibU_pathJ_tp : fibU_pathJ ... ≫ fibU.tp = C`),
-   - strict naturality (`fibU_pathJ_comp`),
    - exact discrete β-rule (`fibU_pathJ_refl_ofDiscrete`).
 -/
 
@@ -37,41 +35,8 @@ universe u
 theorem pshPathFam_pull {K I : CubeCat} (σ : K ⟶ I)
     (A : HSFam.{u} I) (a₀ a₁ : A.fiber (𝟙 I)) :
     (pshPathFam A a₀ a₁).pull σ =
-      pshPathFam (A.pull σ) (A.restr σ (𝟙 I) a₀) (A.restr σ (𝟙 I) a₁) := by
-  apply HSFam.ext
-  · intro J g
-    dsimp only [HSFam.pull, pshPathFam]
-    congr 1
-    funext p
-    have h0 : A.restr (g ≫ σ) (𝟙 I) a₀ = A.restr g σ (A.restr σ (𝟙 I) a₀) := A.restr_comp g σ (𝟙 I) a₀
-    have h1 : A.restr (g ≫ σ) (𝟙 I) a₁ = A.restr g σ (A.restr σ (𝟙 I) a₁) := A.restr_comp g σ (𝟙 I) a₁
-    rw [h0, h1]; rfl
-  · intro L J f g x₁ x₂ hx
-    dsimp only [HSFam.pull, pshPathFam]
-    have hsub : ∀ {α : Type u} {P₁ P₂ : α → Prop} (hP : P₁ = P₂)
-        (u₁ : Subtype P₁) (u₂ : Subtype P₂), HEq u₁ u₂ → u₁.1 = u₂.1 := by
-      rintro _ _ _ rfl _ _ hu; cases eq_of_heq hu; rfl
-    have hsub_heq : ∀ {α : Type u} {P₁ P₂ : α → Prop} (hP : P₁ = P₂)
-        (u₁ : Subtype P₁) (u₂ : Subtype P₂), u₁.1 = u₂.1 → HEq u₁ u₂ := by
-      rintro _ _ _ rfl ⟨v₁, _⟩ ⟨v₂, _⟩ hv; cases hv; rfl
-    have hP : (fun p : A.fiber (CubeCat.wk J ≫ g ≫ σ) =>
-        HEq (A.restr (CubeCat.face0 J) (CubeCat.wk J ≫ g ≫ σ) p) (A.restr (g ≫ σ) (𝟙 I) a₀) ∧
-        HEq (A.restr (CubeCat.face1 J) (CubeCat.wk J ≫ g ≫ σ) p) (A.restr (g ≫ σ) (𝟙 I) a₁)) =
-        (fun p : A.fiber (CubeCat.wk J ≫ g ≫ σ) =>
-        HEq (A.restr (CubeCat.face0 J) (CubeCat.wk J ≫ g ≫ σ) p) (A.restr g σ (A.restr σ (𝟙 I) a₀)) ∧
-        HEq (A.restr (CubeCat.face1 J) (CubeCat.wk J ≫ g ≫ σ) p) (A.restr g σ (A.restr σ (𝟙 I) a₁))) := by
-      funext p; rw [A.restr_comp g σ (𝟙 I) a₀, A.restr_comp g σ (𝟙 I) a₁]; rfl
-    have hPL : (fun p : A.fiber (CubeCat.wk L ≫ (f ≫ g) ≫ σ) =>
-        HEq (A.restr (CubeCat.face0 L) (CubeCat.wk L ≫ (f ≫ g) ≫ σ) p) (A.restr ((f ≫ g) ≫ σ) (𝟙 I) a₀) ∧
-        HEq (A.restr (CubeCat.face1 L) (CubeCat.wk L ≫ (f ≫ g) ≫ σ) p) (A.restr ((f ≫ g) ≫ σ) (𝟙 I) a₁)) =
-        (fun p : A.fiber (CubeCat.wk L ≫ (f ≫ g) ≫ σ) =>
-        HEq (A.restr (CubeCat.face0 L) (CubeCat.wk L ≫ (f ≫ g) ≫ σ) p) (A.restr (f ≫ g) σ (A.restr σ (𝟙 I) a₀)) ∧
-        HEq (A.restr (CubeCat.face1 L) (CubeCat.wk L ≫ (f ≫ g) ≫ σ) p) (A.restr (f ≫ g) σ (A.restr σ (𝟙 I) a₁))) := by
-      funext p; rw [A.restr_comp (f ≫ g) σ (𝟙 I) a₀, A.restr_comp (f ≫ g) σ (𝟙 I) a₁]; rfl
-    have hv := hsub hP x₁ x₂ hx
-    refine hsub_heq hPL _ _ ?_
-    dsimp only
-    rw [hv]; rfl
+      pshPathFam (A.pull σ) (A.restr σ (𝟙 I) a₀) (A.restr σ (𝟙 I) a₁) :=
+  (pull_pshPathFam σ A a₀ a₁).symm
 
 theorem fibPathFam_pull {K I : CubeCat} (σ : K ⟶ I)
     (A : FibFam.{u} I) (a₀ a₁ : A.fam.fiber (𝟙 I)) :
