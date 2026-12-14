@@ -102,6 +102,14 @@ theorem uaBoolNotPath_at_1 :
       uaBoolNot.pull (CubeCat.face1 CubeCat.zero) :=
   uaPath_at_i1 boolNotEquiv
 
+theorem i0_comp_uaBoolNotPath :
+    II.i0.{1} ≫ uaBoolNotPath = constFibTy (uaBoolNot.pull (CubeCat.face0 CubeCat.zero)) :=
+  i0_comp_uaPath boolNotEquiv
+
+theorem i1_comp_uaBoolNotPath :
+    II.i1.{1} ≫ uaBoolNotPath = constFibTy (uaBoolNot.pull (CubeCat.face1 CubeCat.zero)) :=
+  i1_comp_uaPath boolNotEquiv
+
 /-- Endpoint `0` of `ua(not)` is equivalent to `Bool`. -/
 noncomputable def uaBoolNot_at0 : uaBoolNot.fam.fiber (CubeCat.face0 CubeCat.zero) ≃ Bool :=
   uaAt0Equiv boolNotEquiv

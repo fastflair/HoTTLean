@@ -195,25 +195,10 @@ def uaBranchMap {I : CubeCat} {A B : FibFam.{u} I} (e : CubicalEquiv A B) {J : C
   map σ x := uaEMap e (σ ≫ g) x
   map_restr τ σ x := uaEMap_restr e τ (σ ≫ g) (Face.holds_comp σ h) x
 
-theorem hsFam_ext {J : CubeCat} {F₁ F₂ : HSFam.{u} J}
-    (hfib : ∀ {K : CubeCat} (σ : K ⟶ J), F₁.fiber σ = F₂.fiber σ)
-    (hrestr : ∀ {L K : CubeCat} (τ : L ⟶ K) (σ : K ⟶ J) (x₁ : F₁.fiber σ) (x₂ : F₂.fiber σ),
-      HEq x₁ x₂ → HEq (F₁.restr τ σ x₁) (F₂.restr τ σ x₂)) :
-    F₁ = F₂ := by
-  rcases F₁ with ⟨f₁, r₁, id₁, comp₁⟩
-  rcases F₂ with ⟨f₂, r₂, id₂, comp₂⟩
-  have hf : @f₁ = @f₂ := funext fun K => funext fun σ => hfib σ
-  subst hf
-  have hr : @r₁ = @r₂ :=
-    funext fun L => funext fun K => funext fun τ => funext fun σ => funext fun x =>
-      eq_of_heq (hrestr τ σ x x HEq.rfl)
-  subst hr
-  rfl
-
 theorem uaBranchFam_eq_A {I : CubeCat} (A B : FibFam.{u} I) {J : CubeCat}
     (g : J ⟶ CubeCat.prod I CubeCat.one) (h : (bdryCube I).holds g) (h0 : isAt0 g = true) :
     uaBranchFam A B g h = A.fam.pull (g ≫ CubeCat.wk I) := by
-  apply hsFam_ext
+  apply HSFam.ext
   · intro K σ
     exact congrArg (uaBranchType A B (σ ≫ g)) (isAt0_comp_of_true σ g h0)
   · intro L K τ σ x₁ x₂ hx
@@ -228,7 +213,7 @@ theorem uaBranchFam_eq_A {I : CubeCat} (A B : FibFam.{u} I) {J : CubeCat}
 theorem uaBranchFam_eq_B {I : CubeCat} (A B : FibFam.{u} I) {J : CubeCat}
     (g : J ⟶ CubeCat.prod I CubeCat.one) (h : (bdryCube I).holds g) (h0 : isAt0 g = false) :
     uaBranchFam A B g h = B.fam.pull (g ≫ CubeCat.wk I) := by
-  apply hsFam_ext
+  apply HSFam.ext
   · intro K σ
     exact congrArg (uaBranchType A B (σ ≫ g)) (isAt0_comp_of_false σ g h h0)
   · intro L K τ σ x₁ x₂ hx
@@ -600,6 +585,36 @@ theorem uaPath_at_i1 {A B : FibFam.{u} CubeCat.zero} (e : CubicalEquiv A B) :
   change (uaFam e).pull (fun _ => FreeDM.top) = (uaFam e).pull (CubeCat.face1 CubeCat.zero)
   have h : (fun _ => FreeDM.top : CubeCat.zero ⟶ CubeCat.prod CubeCat.zero CubeCat.one) =
       CubeCat.face1 CubeCat.zero := by
+    funext i; rcases i with ⟨i, hi⟩; match i, hi with | 0, _ => rfl
+  rw [h]
+
+/-- Global closed fibrant type `1 ⟶ fibU.Ty` induced by a closed `FibFam.{u} CubeCat.zero`. -/
+def constFibTy (A : FibFam.{u} CubeCat.zero) :
+    ChosenTerminal.terminal ⟶ fibU.{u}.Ty where
+  app I := TypeCat.ofHom (fun _ => A.pull (CubeCat.toZero I.unop))
+  naturality _ _ _ := type_hom_ext fun _ => by
+    change A.pull (CubeCat.toZero _) = A.pull (_ ≫ CubeCat.toZero _)
+    rw [CubeCat.hom_zero_ext (CubeCat.toZero _) (_ ≫ CubeCat.toZero _)]
+
+/-- Global `cSet` endpoint equation at `i0`: `II.i0 ≫ uaPath e = constFibTy ((uaFam e).pull (face0 zero))`. -/
+theorem i0_comp_uaPath {A B : FibFam.{u} CubeCat.zero} (e : CubicalEquiv A B) :
+    II.i0.{u + 1} ≫ uaPath e = constFibTy ((uaFam e).pull (CubeCat.face0 CubeCat.zero)) := by
+  refine NatTrans.ext (funext fun I => type_hom_ext fun _ => ?_)
+  change (uaFam e).pull (fun _ => FreeDM.bot) =
+    (uaFam e).pull (CubeCat.toZero I.unop ≫ CubeCat.face0 CubeCat.zero)
+  have h : (fun _ => FreeDM.bot : I.unop ⟶ CubeCat.prod CubeCat.zero CubeCat.one) =
+      CubeCat.toZero I.unop ≫ CubeCat.face0 CubeCat.zero := by
+    funext i; rcases i with ⟨i, hi⟩; match i, hi with | 0, _ => rfl
+  rw [h]
+
+/-- Global `cSet` endpoint equation at `i1`: `II.i1 ≫ uaPath e = constFibTy ((uaFam e).pull (face1 zero))`. -/
+theorem i1_comp_uaPath {A B : FibFam.{u} CubeCat.zero} (e : CubicalEquiv A B) :
+    II.i1.{u + 1} ≫ uaPath e = constFibTy ((uaFam e).pull (CubeCat.face1 CubeCat.zero)) := by
+  refine NatTrans.ext (funext fun I => type_hom_ext fun _ => ?_)
+  change (uaFam e).pull (fun _ => FreeDM.top) =
+    (uaFam e).pull (CubeCat.toZero I.unop ≫ CubeCat.face1 CubeCat.zero)
+  have h : (fun _ => FreeDM.top : I.unop ⟶ CubeCat.prod CubeCat.zero CubeCat.one) =
+      CubeCat.toZero I.unop ≫ CubeCat.face1 CubeCat.zero := by
     funext i; rcases i with ⟨i, hi⟩; match i, hi with | 0, _ => rfl
   rw [h]
 
