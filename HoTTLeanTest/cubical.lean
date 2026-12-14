@@ -96,6 +96,12 @@ theorem genericIntervalPath_at_i1 :
       (ChosenTerminal.isTerminal.from ChosenTerminal.terminal ≫ II.i1) = intervalPt1 :=
   pshPathApp_i1 ..
 
+/-- Evaluating the constant path `pshRefl intervalTy intervalPt0` at any interval term yields `intervalPt0`. -/
+theorem intervalPt0_refl_at (r : ChosenTerminal.terminal ⟶ II.{1}) :
+    pshPathApp intervalTy intervalPt0 intervalPt0 intervalPt0_tp intervalPt0_tp
+      (pshRefl intervalTy intervalPt0 intervalPt0_tp) (pshRefl_tp ..) r = intervalPt0 :=
+  pshPathApp_refl ..
+
 end CubicalTest
 
 end

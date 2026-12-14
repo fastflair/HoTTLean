@@ -628,6 +628,26 @@ theorem pshPathApp_i1 {Γ : cSet.{u + 1}} (A : Γ ⟶ pshTy.{u})
   change HEq ((A.app I γ).restr (CubeCat.face1 I.unop) (CubeCat.wk I.unop ≫ 𝟙 I.unop) q.1) (y.app I γ).2
   exact q.2.2.trans ((heq_of_eq ((A.app I γ).restr_id (𝟙 I.unop) _)).trans (cast_heq _ _))
 
+/-- Constant-path β-rule: evaluating `pshRefl A x hx` at ANY interval term `r` yields `x`! -/
+theorem pshPathApp_refl {Γ : cSet.{u + 1}} (A : Γ ⟶ pshTy.{u})
+    (x : Γ ⟶ pshTm.{u}) (hx : x ≫ pshTp = A) (r : Γ ⟶ II.{u + 1}) :
+    pshPathApp A x x hx hx (pshRefl A x hx) (pshRefl_tp A x hx) r = x := by
+  refine NatTrans.ext (funext fun I => type_hom_ext fun γ => ?_)
+  have hx0 : (x.app I γ).1 = A.app I γ := congrArg (fun h => h γ) (NatTrans.congr_app hx I)
+  refine Sigma.ext hx0.symm ?_
+  refine (cast_heq _ _).trans ?_
+  let sec : I.unop ⟶ CubeCat.prod I.unop CubeCat.one :=
+    CubeCat.pair (𝟙 I.unop) (fun _ => (r.app I γ).down)
+  change HEq
+    ((A.app I γ).restr sec (CubeCat.wk I.unop ≫ 𝟙 I.unop)
+      ((A.app I γ).restr (CubeCat.wk I.unop) (𝟙 I.unop) (tmFiber x hx I γ)))
+    (x.app I γ).2
+  have hcomp := (A.app I γ).restr_comp sec (CubeCat.wk I.unop) (𝟙 I.unop) (tmFiber x hx I γ)
+  have hfst : sec ≫ CubeCat.wk I.unop = 𝟙 I.unop := CubeCat.pair_fst ..
+  exact (heq_of_eq hcomp.symm).trans
+    (((A.app I γ).restr_heq_of_eq hfst (𝟙 I.unop) (tmFiber x hx I γ)).trans
+      ((heq_of_eq ((A.app I γ).restr_id (𝟙 I.unop) (tmFiber x hx I γ))).trans (cast_heq _ _)))
+
 end
 
 end Cubical

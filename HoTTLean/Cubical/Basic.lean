@@ -15,7 +15,7 @@ together with:
 - The 3-element Kleene subalgebra `K3 ⊂ DM4` and the quotient-free face-lattice
   cofibration classifier `Cof : cSet.{u}` satisfying all CCHM / Orton–Pitts axioms:
   `⊥`, `⊤`, `∧`, `∨`, `(r = 0)`, `(r = 1)`, disjointness `(r = 0) ∧ (r = 1) = ⊥`,
-  non-degeneracy `∂𝕀 ≠ ⊤`, and strict functoriality by `rfl`.
+  non-degeneracy `∂𝕀 ≠ ⊤`, and presheaf functoriality.
 -/
 
 noncomputable section
@@ -350,6 +350,32 @@ def eq1 : II.{u} ⟶ Cof.{u} where
     apply congrArg ULift.up
     ext ρ
     exact congrArg (fun k => decide (k = .top)) (K3.eval_subst f.unop r.down ρ)
+
+/-- Pointwise conjunction `∧` on `Cof`-valued morphisms `Γ ⟶ Cof`. -/
+def andHom {Γ : cSet.{u}} (φ ψ : Γ ⟶ Cof.{u}) : Γ ⟶ Cof.{u} where
+  app I := TypeCat.ofHom (fun γ => ULift.up (Face.and (φ.app I γ).down (ψ.app I γ).down))
+  naturality I J f := by
+    ext γ
+    have hφ := congrArg (fun h => h γ) (φ.naturality f)
+    have hψ := congrArg (fun h => h γ) (ψ.naturality f)
+    change ULift.up (Face.and ((φ.app J) (Γ.map f γ)).down ((ψ.app J) (Γ.map f γ)).down) =
+      ULift.up (Face.subst f.unop (Face.and (φ.app I γ).down (ψ.app I γ).down))
+    change (φ.app J) (Γ.map f γ) = ULift.up (Face.subst f.unop (φ.app I γ).down) at hφ
+    change (ψ.app J) (Γ.map f γ) = ULift.up (Face.subst f.unop (ψ.app I γ).down) at hψ
+    rw [hφ, hψ]; rfl
+
+/-- Pointwise disjunction `∨` on `Cof`-valued morphisms `Γ ⟶ Cof`. -/
+def orHom {Γ : cSet.{u}} (φ ψ : Γ ⟶ Cof.{u}) : Γ ⟶ Cof.{u} where
+  app I := TypeCat.ofHom (fun γ => ULift.up (Face.or (φ.app I γ).down (ψ.app I γ).down))
+  naturality I J f := by
+    ext γ
+    have hφ := congrArg (fun h => h γ) (φ.naturality f)
+    have hψ := congrArg (fun h => h γ) (ψ.naturality f)
+    change ULift.up (Face.or ((φ.app J) (Γ.map f γ)).down ((ψ.app J) (Γ.map f γ)).down) =
+      ULift.up (Face.subst f.unop (Face.or (φ.app I γ).down (ψ.app I γ).down))
+    change (φ.app J) (Γ.map f γ) = ULift.up (Face.subst f.unop (φ.app I γ).down) at hφ
+    change (ψ.app J) (Γ.map f γ) = ULift.up (Face.subst f.unop (ψ.app I γ).down) at hψ
+    rw [hφ, hψ]; rfl
 
 theorem bot_ne_top : (bot : ChosenTerminal.terminal ⟶ Cof.{u}) ≠ top := by
   intro h
