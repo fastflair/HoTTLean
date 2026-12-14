@@ -11,7 +11,8 @@ Constructs:
 - `fibU.{u} : Model.UnstructuredUniverse cSet.{u + 1}` — the fibrant Hofmann–Streicher
   universe of cubical sets, together with the forgetful morphism `fibToPshTy` / `fibToPshTm`
   into `pshU.{u}`.
-- Exact boundary equations for `CompStruct.fill` (`fill_face0`, `fill_face1`, `fill_face`).
+- Exact endpoint equations for `CompStruct.fill` (`fill_face0`, `fill_face1`; `fill_tube` and
+  `fill_natural` are proved in `HoTTLean.Cubical.PiSigma`).
 - **Closure of `FibFam` under cubical `Path` types** (`pshPathFam_comp`, `fibPathFam`),
   showing that `Path A a₀ a₁` is fibrant whenever `A` is fibrant!
 -/
