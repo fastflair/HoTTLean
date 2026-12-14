@@ -3,12 +3,12 @@ module
 public import HoTTLean.Groupoids.SetModelTruncBridge
 
 /-!
-# Semantic Witnesses & Bridges for `SetQuot`, `SetQuot.mk`, `SetQuot.sound`, `SetQuot.isSet`
+# Semantic Witnesses & Bridges for `SetQuot`, `SetQuot.mk`, `SetQuot.isSet`
 
-Constructs closed semantic witnesses in `GroupoidModel.SetModel.uHomSeq` for the first 4
-set-quotient axioms (`SetQuot`, `SetQuot.mk`, `SetQuot.sound`, `SetQuot.isSet`) and proves
-`Interpretation.ofType` / `Interpretation.ofTerm` membership lemmas connecting each witness
-to its syntactic normal-form type.
+Constructs closed semantic witnesses in `GroupoidModel.SetModel.uHomSeq` for
+`SetQuot`, `SetQuot.mk`, and `SetQuot.isSet`, and proves `Interpretation.ofType` /
+`Interpretation.ofTerm` membership lemmas connecting each witness to its syntactic
+normal-form type.
 -/
 
 noncomputable section

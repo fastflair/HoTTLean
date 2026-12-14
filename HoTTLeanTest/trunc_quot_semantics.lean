@@ -17,8 +17,9 @@ while keeping `CircleSemantics.circleSetModelInterp_wf_all` and `setModelHott₀
 untouched as regression invariants.
 
 Compiles the flagship synthetic theorems (`Trunc.univProp`, `SetQuot.univProp`,
-`aligned_eq_in_quot`, `invariant_descends`, and `isEquiv₀₀_quot_transport`) into verified
-semantic morphisms in `GroupoidModel.SetModel.uHomSeq` via `interpTm` / `interpTm_tp`.
+`aligned_eq_in_quot`, `invariant_descends`, `invariant_descends_mk`, and
+`isEquiv₀₀_quot_transport`) into verified semantic morphisms in
+`GroupoidModel.SetModel.uHomSeq` via `interpTm` / `interpTm_tp`.
 -/
 
 noncomputable section
@@ -454,6 +455,12 @@ private theorem hott0FullSetModelInterp_wf_invariant_descends :
     repeat (rcases axioms_snoc_eq_some eq with h | eq; · simp [h])
     cases eq
 
+private theorem hott0FullSetModelInterp_wf_invariant_descends_mk :
+    hott0FullSetModelInterp.Wf (defEnv HoTT0.invariant_descends_mk) :=
+  hott0FullSetModelInterp_wf_of_mem fun c Al eq => by
+    repeat (rcases axioms_snoc_eq_some eq with h | eq; · simp [h])
+    cases eq
+
 private theorem hott0FullSetModelInterp_wf_isEquiv_quot_transport :
     hott0FullSetModelInterp.Wf (defEnv HoTT0.isEquiv₀₀_quot_transport) :=
   hott0FullSetModelInterp_wf_of_mem fun c Al eq => by
@@ -468,6 +475,8 @@ instance : Fact (hott0FullSetModelInterp.Wf (defEnv HoTT0.aligned_eq_in_quot)) :
   ⟨hott0FullSetModelInterp_wf_aligned_eq_in_quot⟩
 instance : Fact (hott0FullSetModelInterp.Wf (defEnv HoTT0.invariant_descends)) :=
   ⟨hott0FullSetModelInterp_wf_invariant_descends⟩
+instance : Fact (hott0FullSetModelInterp.Wf (defEnv HoTT0.invariant_descends_mk)) :=
+  ⟨hott0FullSetModelInterp_wf_invariant_descends_mk⟩
 instance : Fact (hott0FullSetModelInterp.Wf (defEnv HoTT0.isEquiv₀₀_quot_transport)) :=
   ⟨hott0FullSetModelInterp_wf_isEquiv_quot_transport⟩
 
@@ -506,6 +515,15 @@ theorem setModel_invariant_descends_tp :
     setModel_invariant_descends ≫ SetModel.uHomSeq[1].tp =
       hott0FullSetModelInterp.interpTy invariant_descends.wf_tp :=
   hott0FullSetModelInterp.interpTm_tp invariant_descends.wf_val
+
+/-- Compiled symmetry-invariant descent computation rule `invariant_descends_mk` in `SetModel.uHomSeq`. -/
+def setModel_invariant_descends_mk : 𝟭_ Ctx.{4} ⟶ SetModel.uHomSeq[1].Tm :=
+  hott0FullSetModelInterp.interpTm invariant_descends_mk.wf_val
+
+theorem setModel_invariant_descends_mk_tp :
+    setModel_invariant_descends_mk ≫ SetModel.uHomSeq[1].tp =
+      hott0FullSetModelInterp.interpTy invariant_descends_mk.wf_tp :=
+  hott0FullSetModelInterp.interpTm_tp invariant_descends_mk.wf_val
 
 /-- Compiled quotient-transport equivalence `isEquiv₀₀_quot_transport` in `SetModel.uHomSeq`. -/
 def setModel_isEquiv_quot_transport : 𝟭_ Ctx.{4} ⟶ SetModel.uHomSeq[1].Tm :=

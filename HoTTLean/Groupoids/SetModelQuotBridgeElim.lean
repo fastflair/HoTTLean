@@ -3,11 +3,11 @@ module
 public import HoTTLean.Groupoids.SetModelQuotBridge
 
 /-!
-# Semantic Witnesses & Bridges for `SetQuot.sound`, `SetQuot.rec₀`, `SetQuot.rec₀_mk`, `SetQuot.indProp`
+# Semantic Witness & Bridge for `SetQuot.sound` (and Shared Eliminator Helpers)
 
-Completes the semantic witnesses in `GroupoidModel.SetModel.uHomSeq` for the remaining 4
-set-quotient axioms (`SetQuot.sound`, `SetQuot.rec₀`, `SetQuot.rec₀_mk`, `SetQuot.indProp`),
-and proves `Interpretation.ofType` membership lemmas matching their syntactic normal forms.
+Provides shared `SetQuot` eliminator helpers (`s0QuotRec`, `s0QuotRecMk`, `s0QuotIndProp`,
+`eQuot`, `eQuotMk`) and constructs the closed semantic witness and `Interpretation.ofType`
+bridge for `SetQuot.sound` in `GroupoidModel.SetModel.uHomSeq`.
 -/
 
 noncomputable section
