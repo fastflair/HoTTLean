@@ -26,6 +26,11 @@ import HoTTLean.Groupoids.SetModelQuotBridge
 import HoTTLean.Groupoids.SetModelQuotBridgeElim
 import HoTTLean.Groupoids.SetModelQuotBridgeRec
 import HoTTLean.Groupoids.SetModelQuotBridgeInd
+import HoTTLean.Groupoids.SetModelWType
+import HoTTLean.Groupoids.SetModelWTypeRec
+import HoTTLean.Groupoids.SetModelWTypeBridge
+import HoTTLean.Groupoids.SetModelWTypeBridgeRec
+import HoTTLean.Groupoids.SetModelWTypeBridgeBeta
 import HoTTLean.Model.Unstructured.Interpretation
 import HoTTLean.Model.Unstructured.InternalTheory
 import HoTTLean.Frontend.Commands
