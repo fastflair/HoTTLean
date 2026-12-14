@@ -31,6 +31,9 @@ import HoTTLean.Groupoids.SetModelWTypeRec
 import HoTTLean.Groupoids.SetModelWTypeBridge
 import HoTTLean.Groupoids.SetModelWTypeBridgeRec
 import HoTTLean.Groupoids.SetModelWTypeBridgeBeta
+import HoTTLean.Cubical.CubeCat
+import HoTTLean.Cubical.Basic
+import HoTTLean.Cubical.PresheafModel
 import HoTTLean.Model.Unstructured.Interpretation
 import HoTTLean.Model.Unstructured.InternalTheory
 import HoTTLean.Frontend.Commands
