@@ -1,7 +1,6 @@
 module
 
 public import HoTTLean.Cubical.StrictUnivalence
-public import HoTTLean.Cubical.CubicalFunextBridge
 
 /-!
 # Untruncated Cubical Univalence (`ua₀`) in `Cubical.cubicalUHomSeq`

@@ -3,7 +3,7 @@ module
 public import HoTTLean.Cubical.CubicalUnivalence
 
 /-!
-# Closed Semantic Witness & Syntactic Bridge for Untruncated Cubical Univalence (`ua₀`)
+# Semantic Equivalence Extraction for Untruncated Cubical Univalence (`ua₀`)
 
 Constructs:
 1. `contrStructOfSemanticIsContr_pull`: pullback naturality of `contrStructOfSemanticIsContr`.
