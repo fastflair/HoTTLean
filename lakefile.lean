@@ -36,3 +36,7 @@ lean_lib HoTTLean where
 
 @[test_driver]
 lean_lib HoTTLeanTest where
+
+/-- World-model equivalence building blocks and certificates (outside the verified core). -/
+lean_lib WorldModels where
+  globs := #[.submodules `WorldModels]
