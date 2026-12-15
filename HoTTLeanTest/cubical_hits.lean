@@ -68,38 +68,8 @@ theorem doubleCover_loop :
 
 /-- Constant dependent fibrant family `Bool` over `cubicalS1`. -/
 def constBoolDep : DepFibFam.{0} (cubicalS1.pull (CubeCat.toZero CubeCat.zero)) where
-  fam :=
-    { fiber := fun _ _ => Bool
-      restr := fun _ _ _ b => b
-      restr_id := fun _ _ _ => HEq.rfl
-      restr_comp := fun _ _ _ _ _ => HEq.rfl }
-  comp :=
-    { comp := fun _ _ _ _ b₀ _ => b₀
-      comp_face := fun {J} g a φ u b₀ hagree {K} σ hσ => by
-        have h0 : b₀ = u.at0 σ hσ := eq_of_heq (hagree σ hσ)
-        have hcl : (Face.subst (CubeCat.wk J) φ).holds (cubeLift σ) := by
-          rw [Face.holds_subst_iff, cubeLift_wk]
-          exact Face.holds_comp (CubeCat.wk K) hσ
-        have hn0 : u.val (cubeLift σ) hcl = u.at0 σ hσ := by
-          have h1 : u.val (cubeLift σ) hcl = u.val (CubeCat.face0 K ≫ cubeLift σ) (by
-            rw [Face.holds_subst_iff, Category.assoc, cubeLift_wk, ← Category.assoc, CubeCat.face0_wk, Category.id_comp]; exact hσ) :=
-            eq_of_heq (u.nat (CubeCat.face0 K) (cubeLift σ) hcl)
-          refine h1.trans (eq_of_heq ?_)
-          have heq : ∀ (τ₁ τ₂ : K ⟶ CubeCat.prod J CubeCat.one) (_ : τ₁ = τ₂)
-              (h₁ : (Face.subst (CubeCat.wk J) φ).holds τ₁) (h₂ : (Face.subst (CubeCat.wk J) φ).holds τ₂),
-              HEq (u.val τ₁ h₁) (u.val τ₂ h₂) := by rintro _ _ rfl _ _; rfl
-          exact heq _ _ (face0_cubeLift σ) _ _
-        have hn1 : u.val (cubeLift σ) hcl = u.at1 σ hσ := by
-          have h1 : u.val (cubeLift σ) hcl = u.val (CubeCat.face1 K ≫ cubeLift σ) (by
-            rw [Face.holds_subst_iff, Category.assoc, cubeLift_wk, ← Category.assoc, CubeCat.face1_wk, Category.id_comp]; exact hσ) :=
-            eq_of_heq (u.nat (CubeCat.face1 K) (cubeLift σ) hcl)
-          refine h1.trans (eq_of_heq ?_)
-          have heq : ∀ (τ₁ τ₂ : K ⟶ CubeCat.prod J CubeCat.one) (_ : τ₁ = τ₂)
-              (h₁ : (Face.subst (CubeCat.wk J) φ).holds τ₁) (h₂ : (Face.subst (CubeCat.wk J) φ).holds τ₂),
-              HEq (u.val τ₁ h₁) (u.val τ₂ h₂) := by rintro _ _ rfl _ _; rfl
-          exact heq _ _ (face1_cubeLift σ) _ _
-        exact heq_of_eq (h0.trans (hn0.symm.trans hn1))
-      comp_natural := fun _ _ _ _ _ _ _ _ hb₀ _ => hb₀.symm }
+  fam := DepHSFam.const (cubicalS1.pull (CubeCat.toZero CubeCat.zero)).fam boolFibZero.fam
+  comp := DepCompStruct.const (cubicalS1.pull (CubeCat.toZero CubeCat.zero)).fam boolFibZero.comp
 
 /-- Dependent section of `constBoolDep` over `cubicalS1` sending `base ↦ true` and `loop ↦ refl`. -/
 def constTrueSection {J : CubeCat} (f : J ⟶ CubeCat.zero)

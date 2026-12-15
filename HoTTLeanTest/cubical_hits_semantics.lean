@@ -450,11 +450,17 @@ theorem cubicalHitsInterp_wf_all : cubicalHitsInterp.Wf cubicalHitsAllAxioms :=
 theorem cubicalHitsInterp_wf_doubleCover : cubicalHitsInterp.Wf (defEnv doubleCover) :=
   cubicalHitsInterp_wf_of_mem fun c Al h => by close_hit_mem h
 
+theorem cubicalHitsInterp_wf_doubleLoop : cubicalHitsInterp.Wf (defEnv doubleLoop) :=
+  cubicalHitsInterp_wf_of_mem fun c Al h => by close_hit_mem h
+
 theorem cubicalHitsInterp_wf_s2Surface : cubicalHitsInterp.Wf (defEnv s2Surface) :=
   cubicalHitsInterp_wf_of_mem fun c Al h => by close_hit_mem h
 
 local instance : Fact (cubicalHitsInterp.Wf (defEnv doubleCover)) :=
   ⟨cubicalHitsInterp_wf_doubleCover⟩
+
+local instance : Fact (cubicalHitsInterp.Wf (defEnv doubleLoop)) :=
+  ⟨cubicalHitsInterp_wf_doubleLoop⟩
 
 local instance : Fact (cubicalHitsInterp.Wf (defEnv s2Surface)) :=
   ⟨cubicalHitsInterp_wf_s2Surface⟩
@@ -473,7 +479,16 @@ theorem cubical_doubleCover_tp :
       cubicalHitsInterp.interpTy doubleCover.wf_tp :=
   cubicalHitsInterp.interpTm_tp doubleCover.wf_val
 
--- 2. Generating 2-cell of the 2-sphere `S²`: `ap S2.merid S1.loop`
+-- 2. Degree-2 map on `S¹`: `S¹ → S¹` (`base ↦ base`, `loop ↦ loop · loop`)
+def cubical_doubleLoop :=
+  cubicalHitsInterp.interpTm doubleLoop.wf_val
+
+theorem cubical_doubleLoop_tp :
+    cubical_doubleLoop ≫ cubicalUHomSeq[0].tp =
+      cubicalHitsInterp.interpTy doubleLoop.wf_tp :=
+  cubicalHitsInterp.interpTm_tp doubleLoop.wf_val
+
+-- 3. Generating 2-cell of the 2-sphere `S²`: `ap S2.merid S1.loop`
 def cubical_s2Surface :=
   cubicalHitsInterp.interpTm s2Surface.wf_val
 
