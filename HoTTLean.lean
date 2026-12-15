@@ -53,6 +53,12 @@ import HoTTLean.Cubical.StrictUnivalence
 import HoTTLean.Cubical.CubicalUnivalence
 import HoTTLean.Cubical.CubicalUnivalenceWitness
 import HoTTLean.Cubical.CubicalUnivalenceBridge
+import HoTTLean.Cubical.FaceCompact
+import HoTTLean.Cubical.FibrantReplacement
+import HoTTLean.Cubical.CubicalCircle
+import HoTTLean.Cubical.CubicalSuspension
+import HoTTLean.Cubical.CubicalCircleBridge
+import HoTTLean.Cubical.CubicalHITsBridge
 import HoTTLean.Model.Unstructured.Interpretation
 import HoTTLean.Model.Unstructured.InternalTheory
 import HoTTLean.Frontend.Commands
