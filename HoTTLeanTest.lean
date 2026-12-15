@@ -17,3 +17,4 @@ import HoTTLeanTest.cubical_kan
 import HoTTLeanTest.cubical_univalence
 import HoTTLeanTest.cubical_unstructured
 import HoTTLeanTest.cubical_interpretation
+import HoTTLeanTest.cubical_univalence_semantics
