@@ -13,16 +13,35 @@ It currently contains the following components (all `sorry`-free in `HoTTLean/`)
   and backed by a certifying typechecker (`HoTTLean.Typechecker`) with syntactic fast-paths.
 - Unstructured and natural model semantics of MLTT (`HoTTLean.Model`), including `InternalTheory`
   and a proof that this semantics is sound for the syntax (`ofType_ofTerm_sound`).
-- A `sorry`-free construction of the groupoid model (`GroupoidModel.uHomSeq`), the
-  set-univalent groupoid model (`GroupoidModel.SetModel.uHomSeq`) with Π, Σ, Id types,
-  categorical cubical function extensionality, 1-truncation, and set univalence (`HoTTLean.Groupoids`),
-  and the CCHM cubical sets model (`Cubical.cubicalUHomSeq`) with Kan fibrations, Glue types,
-  cubical univalence, Andrew Swan's strict identity types, universe fibrancy, and end-to-end
-  `SynthLean` compilation into `cSet` (`HoTTLean.Cubical`).
+- A `sorry`-free multi-model stack over the same deep-embedded syntax and certifying NbE pipeline:
+  - the **Groupoid model** (`GroupoidModel.uHomSeq`),
+  - the **Set-Univalent Groupoid model** (`GroupoidModel.SetModel.uHomSeq`) with Π, Σ, Id, native inductives, `S¹` ($\pi_1(S^1) \simeq \mathbb{Z}$), propositional truncation, set quotients, and `Poly.{0}`-backed W-types (`HoTTLean.Groupoids`), and
+  - the **CCHM Cubical Sets model** (`Cubical.cubicalUHomSeq`, **M4.1–M4.6**) — a complete, machine-checked, `sorry`-free CCHM-style cubical model of dependent type theory inside Lean with Kan fibrations, Glue types, computational cubical univalence, Andrew Swan's strict identity types, universe fibrancy, and end-to-end `SynthLean` compilation with **untruncated univalence (`ua₀`) and function extensionality (`funext₀₀`)** into `cSet` (`HoTTLean.Cubical`).
 - Pieces of general mathematics and category theory
   such as the Grothendieck construction for groupoids
   (`HoTTLean.ForMathlib`, `HoTTLean.Grothendieck`, `HoTTLean.Pointed`).
   These are being upstreamed to Mathlib.
+
+## Milestone Highlight: HoTTLean M4 — A Machine-Checked CCHM Cubical Model in Lean
+
+**M4 (`M4.1`–`M4.6`)** delivers a complete, `sorry`-free CCHM-style cubical model of dependent type theory formalized inside Lean (`HoTTLean/Cubical/`), with a constructive cubical core (`Kan`, `Fibrations`, `PiSigma`, `Glue`, `Univalence` depending only on `[propext, Quot.sound]`) and an end-to-end semantic stack interpreting `SynthLean` terms—including **untruncated Voevodsky univalence (`ua₀`, with no `isSet` hypothesis) and dependent function extensionality (`funext₀₀`)**—directly into cubical sets (`cSet`):
+
+- **Quotient-free De Morgan cube category** (`CubeCat`) and CCHM face lattice (`Cof`) as the base category.
+- **Hofmann–Streicher and fibrant universes** organized into a **cumulative 4-level `Cubical.cubicalUHomSeq : UHomSeq cSet.{4}`**.
+- **Kan composition and filling** closed under `Path`, `Σ`, and `Π`.
+- **CCHM Glue types, the Extension Theorem, and computational cubical univalence** (`uaPath`, `uaCoe`).
+- **Andrew Swan's strict identity types** (`fibSwanIdFam`, `IdSeq`) with judgmental `J`-computation on `refl` for all fibrant motives.
+- **End-to-end `SynthLean` interpretation into `cSet`** with joint soundness of `{funext₀₀, ua₀}` (`cubicalHottInterp_wf_all`), sitting alongside `GroupoidModel.uHomSeq` and `GroupoidModel.SetModel.uHomSeq` over the same deep-embedded syntax and certifying NbE pipeline.
+
+### Why It Matters
+
+Because Lean's native kernel enforces UIP and proof irrelevance, a native cubical mode is impossible; while Mathlib has cubical sets for ordinary homotopy-theoretic work, there has been no Lean formalization of a cubical model of dependent type theory with Kan structure, Glue types, strict identity types, and an end-to-end interpretation of deep-embedded syntax.
+
+This work sits cleanly alongside existing cubical systems:
+- **Native cubical proof assistants** (Cubical Agda, cubicaltt, redtt, Arend, cooltt) implement cubical type theory in their core rather than formalizing a cubical model inside an existing proof assistant.
+- **Internal-language cubical model formalizations in Agda** (such as Orton–Pitts style developments and `gen-cart`) study cubical semantics internally, rather than pairing a cubical model with a deep embedding, certifying NbE, and a unified multi-model stack.
+
+Cubical Agda remains the practical standard for working directly in higher synthetic homotopy theory; HoTTLean M4 provides the complementary artifact—a verified semantic foundation for cubical type theory inside Lean, enabling verified compilation with untruncated univalence and multi-model metatheory within a single machine-checked codebase.
 
 ### Fork Updates (`witt3rd/HoTTLean`)
 
@@ -42,9 +61,10 @@ This fork (tracking [sinhp/HoTTLean](https://github.com/sinhp/HoTTLean)) include
   - **Circle 1-HIT & $\pi_1(S^1) \simeq \mathbb{Z}$ (`M1`)** (`HoTTLean/Groupoids/Circle*.lean`, `HoTTLeanTest/{circle,circle_semantics}.lean`): Level-1 delooping groupoid $B\mathbb{Z}$ semantics for `S1` + `funext₀₁`, synthetic encode–decode proof of $\pi_1(S^1) \simeq \mathbb{Z}$, and 12-axiom joint soundness (`circleSetModelInterp_wf_all`) with end-to-end `SetModel.uHomSeq` compilation.
   - **Propositional Truncation & Set Quotients (`M1.5`)** (`HoTTLean/Groupoids/SetModel{TruncQuot,TruncBridge,QuotBridge*}.lean`, `HoTTLeanTest/{trunc_quot,trunc_quot_semantics}.lean`): Fiberwise `Trunc` and `SetQuot` at level 0, 23-axiom joint soundness (`hott0FullSetModelInterp_wf_all`), and compiled universal-property & quotient-descent theorems.
   - **`Poly.{0}`-Backed W-Types (`M2.3`)** (`HoTTLean/Groupoids/SetModelWType*.lean`, `HoTTLeanTest/{wtype,wtype_semantics}.lean`): `Poly.{0}` Lambek fixed-point semantics (`polyWLambek`) for `W`, `W.sup`, `W.rec₀`, `W.rec₀_sup`, synthetic encodings (`WNat` with full dependent `WNat ≃ Nat`, `WList`, `WBinTree`), and **27-axiom joint soundness** (`hott0WSetModelInterp_wf_all`) as the current joint-soundness invariant in `GroupoidModel.SetModel.uHomSeq`.
-- **CCHM Cubical Sets Model (`M4.1`–`M4.5`, all `sorry`-free):**
+- **CCHM Cubical Sets Model (`M4.1`–`M4.6`, all `sorry`-free):**
   - **Cube Category, Kan Fibrations & Cubical Univalence (`M4.1`–`M4.4`)** (`HoTTLean/Cubical/{CubeCat,Basic,PresheafModel,Kan,Fibrations,PiSigma,Equiv,Glue,Univalence,Unstructured,UnstructuredId}.lean`, `HoTTLeanTest/cubical{,_kan,_univalence,_unstructured}.lean`): Quotient-free De Morgan cube category `CubeCat`, cubical sets `cSet`, CCHM face lattice `Cof`, Hofmann–Streicher presheaf & fibrant universes (`pshU`, `fibU`), Kan composition/filling closed under `Path`/`Σ`/`Π`, CCHM `Glue` types + Extension Theorem + computational cubical univalence (`uaPath`, `uaCoe`), and `Model.Unstructured` wiring.
   - **Swan Strict `Id`, Universe Fibrancy & `cubicalUHomSeq` (`M4.5`)** (`HoTTLean/Cubical/{SwanId,CoeEquiv,UniverseFib,UHomSeqModel,UHomSeqId}.lean`, `HoTTLeanTest/cubical_interpretation.lean`): Andrew Swan's strict cubical identity types (`fibSwanIdFam`), universe fibrancy (`univFibFam`), cumulative 4-level `cubicalUHomSeq : UHomSeq cSet.{4}` with `PiSeq`, `SigSeq`, strict `IdSeq` (judgmental `J` on `refl` for all fibrant motives), `FiniteSeq`, `NatSeq`, and end-to-end `SynthLean` compilation into `cSet`.
+  - **Untruncated Univalence & Function Extensionality Soundness (`M4.6`)** (`HoTTLean/Cubical/{CubicalFunext,CubicalFunextBridge,StrictUnivalence,CubicalUnivalence,CubicalUnivalenceWitness,CubicalUnivalenceBridge}.lean`, `HoTTLeanTest/cubical_univalence_semantics.lean`): Closed semantic witnesses `cubicalFunextWitness` and `cubicalUaWitness` (lifting CCHM `uaPath` into Swan's strict `Id` on `univFibFam.{0}` with no `isSet` hypothesis), joint soundness `cubicalHottInterp_wf_all` of `{funext₀₀, ua₀}` in `Cubical.cubicalUHomSeq`, and end-to-end compiled univalent proofs (`cubical_bnot_bnot_funext`, `cubical_bool_ua_path`, `cubical_transport_bool_ua`, `cubical_joint_funext_ua`) into `cSet`.
 
 Documentation of the Lean code can be found
 [here](https://sinhp.github.io/HoTTLean/docs/).
@@ -89,7 +109,7 @@ can be found under `HoTTLeanTest/` (all verified by `lake test`):
 - `HoTTLeanTest/circle` and `HoTTLeanTest/circle_semantics` prove $\pi_1(S^1) \simeq \mathbb{Z}$ synthetically and compile it into `SetModel.uHomSeq` under 12-axiom joint soundness (`circleSetModelInterp_wf_all`).
 - `HoTTLeanTest/trunc_quot` and `HoTTLeanTest/trunc_quot_semantics` add propositional truncation and set quotients under 23-axiom joint soundness (`hott0FullSetModelInterp_wf_all`).
 - `HoTTLeanTest/wtype` and `HoTTLeanTest/wtype_semantics` add `Poly.{0}`-backed W-types (`WNat ≃ Nat`, `WList`, `WBinTree`) under 27-axiom joint soundness (`hott0WSetModelInterp_wf_all`).
-- `HoTTLeanTest/cubical{,_kan,_univalence,_unstructured,_interpretation}` test the CCHM cubical sets model (`M4.1`–`M4.5`), including Kan composition, computational `uaCoe` univalence, `fibU` unstructured wiring, and end-to-end `SynthLean` compilation into `Cubical.cubicalUHomSeq`.
+- `HoTTLeanTest/cubical{,_kan,_univalence,_unstructured,_interpretation,_univalence_semantics}` test the CCHM cubical sets model (`M4.1`–`M4.6`), including Kan composition, computational `uaCoe` univalence, `fibU` unstructured wiring, end-to-end `SynthLean` compilation into `Cubical.cubicalUHomSeq`, and joint soundness `cubicalHottInterp_wf_all` of `{funext₀₀, ua₀}` with compiled untruncated univalent proofs.
 
 ### Can I contribute to HoTTLean?
 
